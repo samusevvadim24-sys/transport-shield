@@ -72,11 +72,6 @@ export default function LoginPage() {
             <span>TRANSPORT SHIELD</span>
           </div>
 
-          <div className="login-heading">
-            <p className="login-eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
-            <h1 id="login-title">С возвращением</h1>
-            <p>Войдите, чтобы продолжить работу</p>
-          </div>
 
           {errorMessage && (
             <div className="login-error" role="alert">
@@ -143,10 +138,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="login-card-foot">
-            <span className="login-status-dot" />
-            Защищённое соединение
-          </div>
         </section>
       </div>
     </main>
