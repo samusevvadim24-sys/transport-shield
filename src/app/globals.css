@@ -301,3 +301,158 @@ button:disabled {
     }
   }
 }
+
+
+/* Интерактивный Mercedes-Benz W213 на странице входа */
+.login-frame { isolation: isolate; }
+.taxi-scene {
+  position: absolute;
+  top: 17%;
+  right: 1.5%;
+  width: min(53%, 790px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 1;
+}
+.taxi-photo-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / .83;
+  isolation: isolate;
+}
+.taxi-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  user-select: none;
+  pointer-events: none;
+}
+.taxi-roof-sign {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 17px 6px;
+  border: 1px solid #d59b00;
+  border-radius: 7px 7px 3px 3px;
+  background: linear-gradient(180deg,#ffe16a,#f5b900 70%,#d99500);
+  box-shadow: 0 3px 8px #0003, inset 0 1px 2px #fff9;
+  color: #171717;
+  font-size: clamp(10px,1.1vw,17px);
+  font-weight: 900;
+  letter-spacing: .12em;
+  line-height: 1.1;
+  z-index: 2;
+}
+.taxi-hood-stripe {
+  position: absolute;
+  left: 21%;
+  top: 55%;
+  width: 58%;
+  height: 5.2%;
+  transform: rotate(-.5deg);
+  background: linear-gradient(180deg,#f9d65b,#f0b900 48%,#d99c00);
+  opacity: .9;
+  pointer-events: none;
+  z-index: 2;
+}
+.taxi-checker-pattern {
+  position: absolute;
+  left: 36%;
+  top: 0;
+  width: 28%;
+  height: 100%;
+  background: conic-gradient(#171717 25%,#fff 0 50%,#171717 0 75%,#fff 0);
+  background-size: 16px 16px;
+  box-shadow: 0 0 0 1px #2222;
+  transition: filter .2s ease, box-shadow .2s ease;
+}
+.is-checkers-lit .taxi-checker-pattern {
+  filter: drop-shadow(0 0 7px #ffc928);
+  box-shadow: 0 0 12px 3px #ffd23f;
+}
+.taxi-hotspot {
+  position: absolute;
+  z-index: 4;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.taxi-hotspot:focus-visible {
+  outline: 2px solid #e6ad00;
+  outline-offset: 4px;
+}
+.taxi-headlight {
+  top: 66%;
+  width: 17%;
+  height: 12%;
+}
+.taxi-headlight-left { left: 15%; }
+.taxi-headlight-right { right: 15%; }
+.taxi-headlight.is-on {
+  background: radial-gradient(ellipse at center, #fffde0aa 0%, #fff6a044 48%, transparent 75%);
+  box-shadow: 0 0 26px 8px #fff2a966;
+}
+.taxi-hazard-control {
+  top: 64%;
+  left: 15%;
+  width: 70%;
+  height: 15%;
+  pointer-events: none;
+}
+.taxi-photo-wrap.is-hazards .taxi-headlight::after {
+  content: "";
+  position: absolute;
+  inset: 12% 18%;
+  border-radius: 50%;
+  background: #ff9b18;
+  box-shadow: 0 0 14px 5px #ff9b18;
+  animation: taxi-indicator-blink .8s steps(2,end) infinite;
+  pointer-events: none;
+}
+.taxi-photo-wrap.is-hazards .taxi-headlight {
+  pointer-events: auto;
+}
+.taxi-checker-control {
+  top: 52%;
+  left: 38%;
+  width: 24%;
+  height: 10%;
+}
+.taxi-controls-hint {
+  margin-top: -1.5%;
+  color: #929292;
+  font-size: 12px;
+  letter-spacing: .02em;
+  text-align: center;
+}
+.taxi-photo-credit {
+  margin-top: 5px;
+  color: #aaa;
+  font-size: 9px;
+  text-decoration: none;
+}
+.taxi-photo-credit:hover { color: #555; text-decoration: underline; }
+@keyframes taxi-indicator-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: .12; }
+}
+@media (max-width: 700px) {
+  .taxi-scene {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(94%, 520px);
+    margin: 69vh auto 20px;
+  }
+  .taxi-controls-hint { font-size: 11px; }
+  .taxi-photo-credit { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .taxi-photo-wrap.is-hazards .taxi-headlight::after { animation: none; opacity: 1; }
+}
