@@ -10,6 +10,10 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [leftHeadlight, setLeftHeadlight] = useState(false);
+  const [rightHeadlight, setRightHeadlight] = useState(false);
+  const [hazards, setHazards] = useState(false);
+  const [checkersLit, setCheckersLit] = useState(false);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
