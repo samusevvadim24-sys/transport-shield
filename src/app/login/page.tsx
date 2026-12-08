@@ -245,7 +245,7 @@ function TaxiCar() {
         <path d="M350 30h74" stroke="#FFF2AE" strokeWidth="1.5" opacity=".9" />
 
         {/* Колёса */}
-        <g className="taxi-wheel" transform="translate(207 194)">
+        <g transform="translate(207 194)"><g className="taxi-wheel">
           <circle r="39" fill="#111923" stroke="#64717E" strokeWidth="4" />
           <circle r="29" fill="#263442" stroke="#AEB8C2" strokeWidth="3" />
           <circle r="21" fill="#AEB8C2" />
@@ -253,8 +253,9 @@ function TaxiCar() {
             <path d="M0-19V-6M0 6V19M-19 0H-6M6 0H19M-13-13l9 9M4 4l9 9M13-13 4-4M-4 4l-9 9" />
           </g>
           <circle r="6" fill="#E5EAF0" />
+          </g>
         </g>
-        <g className="taxi-wheel" transform="translate(565 194)">
+        <g transform="translate(565 194)"><g className="taxi-wheel">
           <circle r="39" fill="#111923" stroke="#64717E" strokeWidth="4" />
           <circle r="29" fill="#263442" stroke="#AEB8C2" strokeWidth="3" />
           <circle r="21" fill="#AEB8C2" />
@@ -262,6 +263,7 @@ function TaxiCar() {
             <path d="M0-19V-6M0 6V19M-19 0H-6M6 0H19M-13-13l9 9M4 4l9 9M13-13 4-4M-4 4l-9 9" />
           </g>
           <circle r="6" fill="#E5EAF0" />
+          </g>
         </g>
       </g>
     </svg>
