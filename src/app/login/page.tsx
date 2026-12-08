@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { AuthService, getDashboardPath } from "@/services/auth.service";
 
 export default function LoginPage() {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -64,17 +66,29 @@ export default function LoginPage() {
               disabled={isLoading}
             />
 
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Пароль"
-              aria-label="Пароль"
-              disabled={isLoading}
-            />
+            <div className="login-password-field">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Пароль"
+                aria-label="Пароль"
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                className="login-password-toggle"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+                aria-pressed={showPassword}
+                disabled={isLoading}
+              >
+                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
 
             {errorMessage && (
               <div className="login-error" role="alert">
@@ -86,10 +100,6 @@ export default function LoginPage() {
               {isLoading ? "Входим…" : "Войти"}
             </button>
 
-            <div className="login-secondary">
-              <span>Регистрация</span>
-              <span>Забыли пароль?</span>
-            </div>
           </form>
         </section>
       </section>
