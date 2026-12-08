@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BarChart3, Eye, EyeOff, LockKeyhole, ShieldCheck, UserRound, Clock3, Globe2, KeyRound, ChevronDown } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { useState } from "react";
 import { AuthService, getDashboardPath } from "@/services/auth.service";
 
@@ -8,146 +8,262 @@ export default function LoginPage() {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     if (!login.trim() || !password) {
       setErrorMessage("Введите логин и пароль");
       return;
     }
+
     setIsLoading(true);
     setErrorMessage("");
+
     try {
       const session = await AuthService.login(login, password);
       const dashboardPath = getDashboardPath(session.role);
-      if (!dashboardPath) throw new Error("Для пользователя не настроена роль");
+
+      if (!dashboardPath) {
+        throw new Error("Для пользователя не настроена роль");
+      }
+
+      // Даём такси завершить анимацию отъезда после успешной авторизации.
+      setIsLeaving(true);
+      await new Promise((resolve) => window.setTimeout(resolve, 760));
       window.location.assign(dashboardPath);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Произошла ошибка при входе. Попробуйте позже.");
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Произошла ошибка при входе. Попробуйте позже.",
+      );
       setIsLoading(false);
+      setIsLeaving(false);
     }
   };
 
   return (
-    <main className="relative min-h-screen overflow-x-hidden bg-[#06274c] font-sans text-white">
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/taxi-background.png')" }}
-        aria-hidden="true"
-      />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#02132b]/88 via-[#041d3b]/48 to-[#06274c]/0" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 2% 50%, rgba(1, 8, 22, 0.42) 0%, rgba(1, 8, 22, 0.24) 22%, rgba(1, 8, 22, 0.06) 42%, rgba(1, 8, 22, 0) 54%)" }} aria-hidden="true" />
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1920px] items-center px-5 py-5 sm:px-8 lg:px-[5.3vw] lg:py-0">
-        <div className="grid w-full grid-cols-1 items-stretch gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(500px,572px)] lg:gap-[3vw]">
-        <section className="flex flex-col justify-start gap-8 pt-2 pb-4 sm:pt-3 lg:justify-between lg:gap-0 lg:py-4">
-          <div className="flex items-center gap-6">
-            <div className="grid h-[106px] w-[106px] shrink-0 place-items-center"><img src="/logo.png" alt="Драйв Контроль" className="h-full w-full object-contain" /></div>
-            <div>
-              <div className="text-[30px] font-bold leading-[1.15] tracking-tight sm:text-[34px]">Драйв<br />Контроль</div>
-              <div className="mt-2 text-[11px] font-medium uppercase leading-[1.5] tracking-[.12em] text-white/90">СИСТЕМА ПРЕДРЕЙСОВЫХ ОСМОТРОВ<br />ВОДИТЕЛЕЙ ТАКСИ</div>
-            </div>
+    <main className={`login-scene${isLeaving ? " is-leaving" : ""}`}>
+      <div className="login-ambient login-ambient-one" aria-hidden="true" />
+      <div className="login-ambient login-ambient-two" aria-hidden="true" />
+      <div className="login-road" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+
+      <div className="taxi-arrival" aria-hidden="true">
+        <TaxiCar />
+      </div>
+
+      <div className="login-shell">
+        <section className="login-card" aria-labelledby="login-title">
+          <div className="login-brand">
+            <span className="login-brand-mark">
+              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <path d="M16 3.5 27 8v7.2c0 6.4-4.4 11.1-11 13.3C10.4 26.3 6 21.6 6 15.2V8l10-4.5Z" stroke="currentColor" strokeWidth="1.7" />
+                <path d="m11.5 16 3 3 6.5-7" stroke="#F5C842" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+            <span>TRANSPORT SHIELD</span>
           </div>
 
-          <div className="mt-6 max-w-[700px] sm:mt-8 lg:mt-0">
-            <h1 className="text-[34px] font-bold leading-[1.25] tracking-[-.025em] sm:text-[38px] lg:text-[36px] xl:text-[40px]">
-              Безопасные водители —<br /><span className="text-sky-200">надёжные поездки</span>
-            </h1>
-            <p className="mt-5 max-w-[500px] text-base leading-[1.45] text-white sm:text-[17px]">
-              Контроль состояния водителей, автомобилей<br className="hidden xl:block" /> и документов. Автоматизация медосмотров<br className="hidden xl:block" /> и управление автопарком в единой системе.
-            </p>
+          <div className="login-heading">
+            <p className="login-eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
+            <h1 id="login-title">С возвращением</h1>
+            <p>Войдите, чтобы продолжить работу</p>
           </div>
 
-          <div className="mt-6 grid max-w-[560px] gap-7 sm:mt-7 lg:mt-0">
-            <Feature icon={<ShieldCheck size={20} strokeWidth={2} />} title="Забота о безопасности" description="Проверка здоровья и документов" />
-            <Feature icon={<Clock3 size={20} strokeWidth={2} />} title="Экономия времени" description="Автоматизация процессов" />
-            <Feature icon={<BarChart3 size={20} strokeWidth={2} />} title="Полная прозрачность" description="Отчёты и аналитика в реальном времени" />
-          </div>
-        </section>
+          {errorMessage && (
+            <div className="login-error" role="alert">
+              {errorMessage}
+            </div>
+          )}
 
-        <section className="flex items-center justify-center py-1 sm:py-2 lg:py-0">
-          <div className="w-full max-w-[572px] rounded-[17px] bg-white px-6 py-7 text-[#092d5c] shadow-[0_20px_70px_rgba(0,12,35,0.2)] sm:px-8 sm:py-8 xl:px-[56px] xl:py-[30px]">
-            <div className="mb-6 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-4">
-                <img src="/logo.png" alt="Драйв Контроль" className="h-[78px] w-[78px] shrink-0 object-contain" />
-                <div className="text-[24px] font-bold leading-[1.02] tracking-tight text-[#092d5c]">Драйв<br />Контроль</div>
+          <form onSubmit={handleLogin} className="login-form">
+            <div className="login-field">
+              <label htmlFor="login">Логин</label>
+              <div className="login-input-wrap">
+                <UserRound size={18} strokeWidth={1.8} aria-hidden="true" />
+                <input
+                  id="login"
+                  name="login"
+                  type="text"
+                  autoComplete="username"
+                  value={login}
+                  onChange={(event) => setLogin(event.target.value)}
+                  placeholder="Введите логин"
+                  disabled={isLoading}
+                />
               </div>
-              <button type="button" aria-label="Язык интерфейса: русский" className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dbe5f1] bg-white px-3 text-[13px] font-semibold text-[#29496f] shadow-sm transition hover:border-[#9bb8da] hover:bg-[#f7faff] focus:outline-none focus:ring-2 focus:ring-blue-100">
-                <Globe2 size={16} strokeWidth={2}/> <span>RU</span> <ChevronDown size={14} strokeWidth={2}/>
-              </button>
             </div>
 
-            <div className="mb-7">
-              <h2 className="text-[29px] font-bold leading-tight tracking-[-.025em] text-[#092d5c] sm:text-[30px]">Добро пожаловать!</h2>
-              <p className="mt-3 text-base text-[#5878a7]">Войдите в свой аккаунт, чтобы продолжить</p>
+            <div className="login-field">
+              <label htmlFor="password">Пароль</label>
+              <div className="login-input-wrap">
+                <LockKeyhole size={18} strokeWidth={1.8} aria-hidden="true" />
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Введите пароль"
+                  disabled={isLoading}
+                />
+                <button
+                  type="button"
+                  className="login-password-toggle"
+                  aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+                  onClick={() => setShowPassword((value) => !value)}
+                  disabled={isLoading}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
 
-            {errorMessage && (
-              <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                {errorMessage}
-              </div>
-            )}
-
-            <form onSubmit={handleLogin} className="space-y-5">
-              <div>
-                <label htmlFor="login" className="mb-2 block text-sm font-semibold text-[#092d5c]">Электронная почта или логин</label>
-                <div className="relative">
-                  <UserRound size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#092d5c]"/>
-                  <input id="login" name="login" autoComplete="username" value={login} onChange={(e)=>setLogin(e.target.value)} placeholder="Введите email или логин" className="h-[50px] w-full rounded-[10px] border border-[#d9e4f1] bg-white pl-[52px] pr-4 text-[15px] text-slate-800 outline-none transition placeholder:text-[#7e98bd] focus:border-[#1769c2] focus:ring-2 focus:ring-blue-100" />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="password" className="mb-2 block text-sm font-semibold text-[#092d5c]">Пароль</label>
-                <div className="relative">
-                  <LockKeyhole size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#092d5c]"/>
-                  <input id="password" name="password" autoComplete="current-password" type={showPassword?"text":"password"} value={password} onChange={(e)=>setPassword(e.target.value)} placeholder="Введите пароль" className="h-[55px] w-full rounded-[10px] border border-[#d9e4f1] bg-white pl-[52px] pr-12 text-[15px] text-slate-800 outline-none transition placeholder:text-[#7e98bd] focus:border-[#1769c2] focus:ring-2 focus:ring-blue-100" />
-                  <button type="button" aria-label={showPassword?"Скрыть пароль":"Показать пароль"} onClick={()=>setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 rounded p-1 text-[#092d5c] hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-200">
-                    {showPassword?<EyeOff size={19}/>:<Eye size={19}/>}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 text-[13px]">
-                <label className="inline-flex cursor-pointer items-center gap-2.5 text-[#092d5c]">
-                  <input type="checkbox" checked={rememberMe} onChange={(e)=>setRememberMe(e.target.checked)} className="h-[21px] w-[21px] rounded border-slate-300 accent-[#1261b7] focus:ring-blue-300"/>
-                  Запомнить меня
-                </label>
-                <button type="button" onClick={()=>setErrorMessage("Для восстановления доступа обратитесь к администратору системы.")} className="font-medium text-[#0867c8] hover:underline">Забыли пароль?</button>
-              </div>
-
-              <button type="submit" disabled={isLoading} className="group flex h-[51px] w-full items-center justify-center gap-4 rounded-[10px] bg-[#1260bd] px-5 text-sm font-semibold text-white transition hover:bg-[#0c52a5] focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-65">
-                {isLoading ? <><span className="h-5 w-5 animate-spin rounded-full border-2 border-white/35 border-t-white"/>Выполняется вход…</> : <>Войти <ArrowRight size={18}/></>}
-              </button>
-            </form>
-
-            <div className="mt-6 flex items-center gap-4 text-xs font-medium text-[#6a86ae]">
-              <span className="h-px flex-1 bg-[#dce6f2]" />
-              <span>ИЛИ</span>
-              <span className="h-px flex-1 bg-[#dce6f2]" />
-            </div>
-
-            <button type="button" onClick={() => setErrorMessage("Вход через SSO пока не настроен. Обратитесь к администратору системы.")} className="mt-4 flex h-[51px] w-full items-center justify-center gap-3 rounded-[9px] bg-[#edf5fe] px-5 text-sm font-semibold text-[#092d5c] transition hover:bg-[#e2effd] focus:outline-none focus:ring-4 focus:ring-blue-100">
-              <KeyRound size={18} strokeWidth={1.9} />
-              Войти через SSO
+            <button type="submit" className="login-submit" disabled={isLoading}>
+              {isLoading ? (
+                <>
+                  <span className="login-spinner" aria-hidden="true" />
+                  Выполняется вход…
+                </>
+              ) : (
+                <>
+                  Войти
+                  <ArrowRight size={18} strokeWidth={2} />
+                </>
+              )}
             </button>
+          </form>
 
-            <div className="mt-6 flex items-start gap-3 text-xs leading-[1.6] text-[#5c79a4]">
-              <ShieldCheck size={22} strokeWidth={1.9} className="shrink-0 text-[#092d5c]"/>
-              <span>Только авторизованные пользователи<br />имеют доступ к системе</span>
-            </div>
+          <div className="login-card-foot">
+            <span className="login-status-dot" />
+            Защищённое соединение
           </div>
         </section>
-        </div>
       </div>
     </main>
   );
 }
 
-function Feature({icon,title,description}:{icon:React.ReactNode;title:string;description:string}) {
-  return <div className="flex items-center gap-5">
-    <div className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-[#0870c9]/80 text-white">{icon}</div>
-    <div><p className="text-[14px] font-semibold text-white">{title}</p><p className="mt-1 text-[14px] leading-5 text-white">{description}</p></div>
-  </div>;
+function TaxiCar() {
+  return (
+    <svg
+      className="taxi-car-svg"
+      viewBox="0 0 760 270"
+      role="img"
+      aria-label="Белое такси с жёлтой полосой и шашечками"
+    >
+      <defs>
+        <linearGradient id="taxi-body" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset=".48" stopColor="#E9EDF1" />
+          <stop offset="1" stopColor="#AEB8C2" />
+        </linearGradient>
+        <linearGradient id="taxi-glass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#26394D" />
+          <stop offset=".55" stopColor="#101D2D" />
+          <stop offset="1" stopColor="#344B60" />
+        </linearGradient>
+        <linearGradient id="taxi-yellow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFE477" />
+          <stop offset="1" stopColor="#E7AD18" />
+        </linearGradient>
+        <linearGradient id="taxi-headlight" x1="0" y1="0" x2="1" y2="0">
+          <stop stopColor="#FFF9D7" />
+          <stop offset="1" stopColor="#F5C842" stopOpacity="0" />
+        </linearGradient>
+        <filter id="taxi-glow" x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="7" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <pattern id="taxi-checkers" width="18" height="18" patternUnits="userSpaceOnUse">
+          <rect width="18" height="18" fill="#F5C842" />
+          <rect width="9" height="9" fill="#17202A" />
+          <rect x="9" y="9" width="9" height="9" fill="#17202A" />
+        </pattern>
+      </defs>
+
+      <ellipse cx="382" cy="228" rx="300" ry="17" fill="#020914" opacity=".58" />
+
+      <g className="taxi-car-body">
+        {/* Мягкий свет передней фары */}
+        <path d="M648 143 754 116 754 187 649 166Z" fill="url(#taxi-headlight)" opacity=".42" />
+
+        {/* Основной силуэт кузова */}
+        <path
+          d="M77 174 91 145Q98 132 121 126L190 111 258 55Q276 39 310 37L475 37Q508 38 532 61L594 119 650 132Q676 138 687 157L696 181 685 204 91 204 70 192Z"
+          fill="url(#taxi-body)"
+          stroke="#F8FAFC"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+
+        {/* Стёкла */}
+        <path d="m207 108 59-49q12-10 34-10h68v59Z" fill="url(#taxi-glass)" stroke="#526477" strokeWidth="2" />
+        <path d="M380 49h91q25 1 43 20l42 39H380Z" fill="url(#taxi-glass)" stroke="#526477" strokeWidth="2" />
+        <path d="m278 59-55 47h70V59Z" fill="#AFC0CE" opacity=".12" />
+        <path d="M395 55h68q20 1 34 15l26 24H395Z" fill="#AFC0CE" opacity=".1" />
+        <path d="M377 48v62" stroke="#8D9AA7" strokeWidth="3" opacity=".75" />
+        <path d="m550 112 22 3" stroke="#6D7C8B" strokeWidth="2" />
+
+        {/* Жёлтая полоса такси */}
+        <path d="M91 145 190 126 606 126 665 145 678 170 92 170Z" fill="url(#taxi-yellow)" />
+        <path d="M95 147 190 130h414l58 17" fill="none" stroke="#FFF1A8" strokeWidth="2" opacity=".7" />
+
+        {/* Шашечка на дверях */}
+        <rect x="294" y="130" width="112" height="36" rx="2" fill="url(#taxi-checkers)" />
+        <rect x="294" y="130" width="112" height="36" rx="2" fill="none" stroke="#D49C18" strokeWidth="1" />
+
+        {/* Двери и ручки */}
+        <path d="M281 112 269 198M421 111l-5 87M550 113l22 86" stroke="#7D8994" strokeWidth="1.5" opacity=".75" />
+        <path d="M310 119h29M448 119h29" stroke="#6F7D89" strokeWidth="3" strokeLinecap="round" />
+        <path d="M95 184h575" stroke="#87939D" strokeWidth="2" opacity=".55" />
+
+        {/* Бамперы, фары и фонари */}
+        <path d="m75 168 20-7 12 13-7 9-25-3Z" fill="#F5F7F9" stroke="#A8B3BD" strokeWidth="1.5" />
+        <path d="m665 151 19 7 6 14-20-2Z" fill="#FF5D62" filter="url(#taxi-glow)" />
+        <path d="m667 151 15 6 5 9-15-2Z" fill="#FF7074" />
+        <path d="m83 155 26-7 8 7-20 8Z" fill="#FFF8D6" filter="url(#taxi-glow)" />
+        <path d="m85 155 22-6 5 4-18 6Z" fill="#FFFCEB" />
+
+        {/* Зеркало и крыша */}
+        <path d="m203 110-12-13q-4-4-10-2l-8 5 11 12Z" fill="#DCE2E7" stroke="#9DA9B3" strokeWidth="1.5" />
+        <rect x="346" y="20" width="82" height="18" rx="5" fill="#17202A" />
+        <rect x="352" y="14" width="70" height="14" rx="4" fill="#F5C842" filter="url(#taxi-glow)" />
+        <rect x="356" y="16" width="62" height="10" rx="2" fill="url(#taxi-checkers)" />
+        <path d="M350 30h74" stroke="#FFF2AE" strokeWidth="1.5" opacity=".9" />
+
+        {/* Колёса */}
+        <g className="taxi-wheel" transform="translate(207 194)">
+          <circle r="39" fill="#111923" stroke="#64717E" strokeWidth="4" />
+          <circle r="29" fill="#263442" stroke="#AEB8C2" strokeWidth="3" />
+          <circle r="21" fill="#AEB8C2" />
+          <g stroke="#3B4B5B" strokeWidth="5" strokeLinecap="round">
+            <path d="M0-19V-6M0 6V19M-19 0H-6M6 0H19M-13-13l9 9M4 4l9 9M13-13 4-4M-4 4l-9 9" />
+          </g>
+          <circle r="6" fill="#E5EAF0" />
+        </g>
+        <g className="taxi-wheel" transform="translate(565 194)">
+          <circle r="39" fill="#111923" stroke="#64717E" strokeWidth="4" />
+          <circle r="29" fill="#263442" stroke="#AEB8C2" strokeWidth="3" />
+          <circle r="21" fill="#AEB8C2" />
+          <g stroke="#3B4B5B" strokeWidth="5" strokeLinecap="round">
+            <path d="M0-19V-6M0 6V19M-19 0H-6M6 0H19M-13-13l9 9M4 4l9 9M13-13 4-4M-4 4l-9 9" />
+          </g>
+          <circle r="6" fill="#E5EAF0" />
+        </g>
+      </g>
+    </svg>
+  );
 }
