@@ -37,21 +37,21 @@ button:disabled {
 /* Login: минималистичная белая форма по референсу */
 .login-page {
   min-height: 100svh;
-  padding: 1px 0;
-  background: #e9edf3;
+  padding: 0;
+  background: #fff;
   color: #202124;
   font-family: Arial, Helvetica, sans-serif;
 }
 
 .login-frame {
   position: relative;
-  width: calc(100% - 20px);
-  min-height: calc(100svh - 54px);
-  margin: 34px 10px 19px;
+  width: 100%;
+  min-height: 100svh;
+  margin: 0;
   overflow: hidden;
   background: #fff;
-  border: 1px solid rgba(30, 40, 50, .08);
-  box-shadow: 0 3px 9px rgba(24, 35, 48, .24);
+  border: 0;
+  box-shadow: none;
 }
 
 .login-nav {
@@ -161,8 +161,8 @@ button:disabled {
 
 @media (max-width: 700px) {
   .login-frame {
-    min-height: calc(100svh - 30px);
-    margin: 15px 10px;
+    min-height: 100svh;
+    margin: 0;
   }
 
   .login-nav {
