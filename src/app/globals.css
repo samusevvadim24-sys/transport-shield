@@ -56,12 +56,12 @@ button:disabled {
 
 .login-nav {
   position: absolute;
-  top: 16px;
+  top: 24px;
   right: 4.7%;
   display: flex;
-  gap: clamp(24px, 5.5vw, 58px);
+  gap: clamp(30px, 6vw, 72px);
   color: #999;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 400;
 }
 
@@ -70,9 +70,10 @@ button:disabled {
 .login-brand {
   position: absolute;
   top: 19%;
-  left: 17%;
+  left: calc(9.5% + min(21%, 280px));
+  transform: translateX(-50%);
   color: #111;
-  font-size: clamp(23px, 3.2vw, 27px);
+  font-size: clamp(32px, 3.8vw, 40px);
   font-weight: 400;
   letter-spacing: .24em;
   line-height: 1;
@@ -82,12 +83,13 @@ button:disabled {
   position: absolute;
   top: 33%;
   left: 9.5%;
+  box-sizing: border-box;
   display: flex;
-  width: min(33%, 390px);
-  min-height: 260px;
+  width: min(42%, 560px);
+  min-height: 390px;
   align-items: flex-start;
   justify-content: center;
-  padding: 26px 28px 24px;
+  padding: 42px 44px 36px;
   background: rgba(255, 255, 255, .96);
   box-shadow: 9px 10px 18px rgba(0, 0, 0, .075);
 }
@@ -97,13 +99,13 @@ button:disabled {
   width: 100%;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 30px;
 }
 
 .login-form input {
   width: 100%;
-  height: 34px;
-  padding: 0 8px 7px;
+  height: 50px;
+  padding: 0 42px 10px 12px;
   border: 0;
   border-bottom: 1px solid #d5d5d5;
   border-radius: 0;
@@ -112,7 +114,7 @@ button:disabled {
   color: #333;
   text-align: center;
   font: inherit;
-  font-size: 10px;
+  font-size: 15px;
   transition: border-color .2s ease;
 }
 
@@ -120,35 +122,48 @@ button:disabled {
 .login-form input:focus { border-bottom-color: #444; }
 .login-form input:disabled { opacity: .6; }
 
+.login-password-field {
+  position: relative;
+  width: 100%;
+}
+
+.login-password-field input { padding-right: 48px; }
+
+.login-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  transform: translateY(-58%);
+  border: 0;
+  background: transparent;
+  color: #888;
+}
+
+.login-password-toggle:hover:not(:disabled) { color: #222; }
+.login-password-toggle:disabled { opacity: .5; }
+
 .login-submit {
-  min-width: 59px;
-  min-height: 22px;
-  margin-top: 1px;
-  padding: 4px 17px;
+  min-width: 90px;
+  min-height: 34px;
+  margin-top: 2px;
+  padding: 7px 24px;
   border: 0;
   border-radius: 999px;
   background: #25282b;
   color: #fff;
   font: inherit;
-  font-size: 9px;
+  font-size: 13px;
   line-height: 1.3;
   transition: background .2s ease, transform .2s ease;
 }
 
 .login-submit:hover:not(:disabled) { background: #111; transform: translateY(-1px); }
 .login-submit:disabled { opacity: .65; }
-
-.login-secondary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
-  margin-top: -6px;
-  font-size: 9px;
-}
-
-.login-secondary span:first-child { color: #222; font-weight: 600; }
-.login-secondary span:last-child { color: #aaa; }
 
 .login-error {
   width: 100%;
@@ -169,29 +184,30 @@ button:disabled {
     top: 19px;
     right: 20px;
     gap: 18px;
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .login-brand {
     top: 22%;
     left: 50%;
-    font-size: 25px;
+    font-size: 32px;
     transform: translateX(-50%);
   }
 
   .login-panel {
     top: 34%;
     left: 50%;
-    width: min(82%, 360px);
-    min-height: 250px;
-    padding: 28px 25px 22px;
+    width: min(88%, 460px);
+    min-height: 330px;
+    padding: 38px 32px 30px;
     transform: translateX(-50%);
   }
 }
 
 @media (max-width: 380px) {
   .login-nav { gap: 12px; right: 14px; }
-  .login-panel { width: 88%; }
+  .login-panel { width: 90%; padding-inline: 24px; }
+  .login-brand { font-size: 29px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
