@@ -106,6 +106,26 @@ export default function LoginPage() {
 
           </form>
         </section>
+        <section className="taxi-scene" aria-label="Интерактивный автомобиль такси Mercedes-Benz E-Class W213">
+          <div className={`taxi-photo-wrap ${hazards ? "is-hazards" : ""} ${checkersLit ? "is-checkers-lit" : ""}`}>
+            <img
+              className="taxi-photo"
+              src="https://upload.wikimedia.org/wikipedia/commons/f/f2/Mercedes_W213_Elegance_White_1.jpg"
+              alt="Белый Mercedes-Benz E-Class W213, вид спереди"
+              loading="eager"
+            />
+            <div className="taxi-roof-sign" aria-hidden="true">TAXI</div>
+            <div className="taxi-hood-stripe" aria-hidden="true">
+              <span className="taxi-checker-pattern" />
+            </div>
+            <button type="button" className={`taxi-hotspot taxi-headlight taxi-headlight-left ${leftHeadlight ? "is-on" : ""}`} onClick={() => setLeftHeadlight((value) => !value)} aria-label={leftHeadlight ? "Выключить левую фару" : "Включить левую фару"} aria-pressed={leftHeadlight} />
+            <button type="button" className={`taxi-hotspot taxi-headlight taxi-headlight-right ${rightHeadlight ? "is-on" : ""}`} onClick={() => setRightHeadlight((value) => !value)} aria-label={rightHeadlight ? "Выключить правую фару" : "Включить правую фару"} aria-pressed={rightHeadlight} />
+            <button type="button" className="taxi-hotspot taxi-hazard-control" onClick={() => setHazards((value) => !value)} aria-label={hazards ? "Выключить аварийную сигнализацию" : "Включить аварийную сигнализацию"} aria-pressed={hazards} />
+            <button type="button" className="taxi-hotspot taxi-checker-control" onClick={() => setCheckersLit((value) => !value)} aria-label={checkersLit ? "Выключить подсветку шашечек" : "Включить подсветку шашечек"} aria-pressed={checkersLit} />
+          </div>
+          <div className="taxi-controls-hint" aria-live="polite">Нажми на фары, центр решётки (аварийка) или шашечки</div>
+          <a className="taxi-photo-credit" href="https://commons.wikimedia.org/wiki/File:Mercedes_W213_Elegance_White_1.jpg" target="_blank" rel="noreferrer">Фото: Damian B Oh · CC BY-SA 4.0</a>
+        </section>
       </section>
     </main>
   );
