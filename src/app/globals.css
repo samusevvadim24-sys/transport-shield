@@ -399,11 +399,12 @@ button:disabled {
   box-shadow: 0 0 26px 8px #fff2a966;
 }
 .taxi-hazard-control {
-  top: 64%;
-  left: 15%;
-  width: 70%;
-  height: 15%;
-  pointer-events: none;
+  top: 67%;
+  left: 41%;
+  width: 18%;
+  height: 12%;
+  pointer-events: auto;
+  z-index: 6;
 }
 .taxi-photo-wrap.is-hazards .taxi-headlight::after {
   content: "";
