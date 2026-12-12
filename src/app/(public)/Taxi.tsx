@@ -3,23 +3,7 @@ import { Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import styles from "./public.module.css";
 
-const cars = {
-  mers: {
-    name: "Mercedes-Benz",
-    strip: "M16 14 Q33 23 44 31 L56 53 M14 21 Q15 39 26 43 L42 49 M57 23 Q87 29 96 43 L108 66",
-    bulbs: [78],
-  },
-  bmw: {
-    name: "BMW",
-    strip: "M15 22 Q9 35 19 48 L39 51 Q47 50 51 35 Q53 53 61 54 L79 55 L92 45 H109 M11 15 L107 30",
-    bulbs: [29, 67],
-  },
-  audi: {
-    name: "Audi",
-    strip: "M12 24 L15 43 L89 51 L105 37 M26 51 L35 52 M53 54 L62 55 M79 56 L88 57",
-    bulbs: [31, 70],
-  },
-};
+const cars = { mers: "Mercedes-Benz", bmw: "BMW", audi: "Audi" };
 type Model = keyof typeof cars;
 type Side = "left" | "right";
 
@@ -28,20 +12,20 @@ function Headlight({ car, side, on, toggle }: {
 }) {
   const label = side === "left" ? "левую фару" : "правую фару";
   return (
-    <button
-      type="button"
-      className={`${styles.light} ${styles[side]}`}
-      onClick={toggle}
-      aria-label={`${on ? "Выключить" : "Включить"} ${label}`}
-      aria-pressed={on}
-    >
-      <svg viewBox="0 0 120 80" aria-hidden="true" fill="none" strokeLinecap="round">
-        <path d={cars[car].strip} stroke="#e5f7ff" strokeWidth="3" />
-        {cars[car].bulbs.map((x) => (
-          <circle key={x} cx={x} cy={car === "mers" ? 49 : 32 + x / 10} r={car === "mers" ? 11 : 6} fill="white" />
-        ))}
-      </svg>
-    </button>
+    <>
+      <button
+        type="button"
+        className={`${styles.light} ${styles[side]}`}
+        onClick={toggle}
+        aria-label={`${on ? "Выключить" : "Включить"} ${label}`}
+        aria-pressed={on}
+      />
+      <span
+        aria-hidden="true"
+        className={styles.beam}
+        style={{ backgroundImage: `url(/images/headlights/${car}.webp)` }}
+      />
+    </>
   );
 }
 
@@ -62,7 +46,7 @@ function Vehicle({ car, lights, toggle, active, offset }: {
       aria-hidden={!active}
       style={{ transform: `translateX(${Math.sign(offset) * 86}%)` }}
     >
-      <Image src={`/images/${car}.webp`} alt={`Такси ${cars[car].name} АТЭУХ`}
+      <Image src={`/images/${car}.webp`} alt={`Такси ${cars[car]} АТЭУХ`}
         width={800} height={600} unoptimized loading="eager" draggable={false}
         fetchPriority={active ? "high" : "low"} />
       {(["left", "right"] as const).map((side) => (
