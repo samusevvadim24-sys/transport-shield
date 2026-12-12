@@ -4,25 +4,9 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthService, getDashboardPath } from "@/services/auth.service";
 
-import PublicHeader from "./PublicHeader";
-import Taxi from "./Taxi";
-import styles from "./login.module.css";
+import styles from "../public.module.css";
 
-export default function LoginPage() {
-  const [dark, setDark] = useState(false);
-
-  return (
-    <div className={styles.page} data-dark={dark}>
-      <PublicHeader current="/login" />
-      <main className={styles.content} aria-label="Вход в систему АТЭУХ">
-        <LoginForm />
-        <Taxi dark={dark} onTheme={setDark} />
-      </main>
-    </div>
-  );
-}
-
-function LoginForm() {
+export default function LoginForm() {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
