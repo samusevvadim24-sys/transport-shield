@@ -230,9 +230,9 @@
   .content {
     grid-template-columns: minmax(0, 420px);
     justify-content: center;
-    align-content: center;
+    align-content: start;
     gap: clamp(16px, 4svh, 40px);
-    padding-block: 6px max(32px, env(safe-area-inset-bottom));
+    padding-block: clamp(6px, 4svh, 48px) max(32px, env(safe-area-inset-bottom));
   }
   .themes { margin-left: 0; }
   .scene { grid-row: 1; width: min(100%, max(230px, 42svh)); gap: 16px; }
@@ -240,4 +240,71 @@
   .form input { font-size: 16px; }
   .password { margin-top: 10px; }
   .submit { margin-top: 28px; }
+}
+
+.page { overflow-x: clip; touch-action: pan-y pinch-zoom; overscroll-behavior-x: contain; }
+.panel { min-width: 0; }
+.stage { position: relative; width: 100%; aspect-ratio: 4 / 3; }
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 86% 1% 2%;
+  background: radial-gradient(ellipse, rgb(0 0 0 / 20%), transparent 70%);
+}
+.stage .car { position: absolute; inset: 0; }
+.car[inert] { opacity: 0; pointer-events: none; }
+.car:not([inert]) { z-index: 1; }
+.car[data-car="bmw"] .light { top: 45.3%; width: 22%; height: 19.56%; }
+.car[data-car="audi"] .light { top: 44%; width: 22%; height: 19.56%; }
+.car:not([data-car="mers"]) .light::before { transform: translate(-7%, -3%) scale(2.1); }
+.car[data-car="audi"] .hazards, .car[data-car="bmw"] .hazards { top: 50%; width: 18%; left: 41%; }
+.car[data-car="bmw"] img { filter: drop-shadow(0 0 1px #ffffff80); }
+.page[data-dark="true"] .car[data-car="bmw"] img { opacity: 1; }
+.page[data-dark="true"] .stage::before {
+  inset: 0 -10%;
+  background: radial-gradient(ellipse, #555c67 0%, #2c3038 45%, transparent 71%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .car { transition: transform .44s cubic-bezier(.22,.7,.25,1), opacity .3s; }
+  .car[inert] { transition-duration: .44s, .19s; }
+}
+
+.info h1 {
+  font-size: clamp(34px, 3.2vw, 48px);
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: -.04em;
+  margin-bottom: 26px;
+}
+.info p, .info address {
+  font-size: clamp(16px, 1.24vw, 18px);
+  line-height: 1.65;
+  color: var(--muted);
+  font-style: normal;
+}
+.info hr { border: 0; border-top: 1px solid var(--line); margin: 30px 0; }
+.info .submit { display: grid; place-items: center; margin-top: 0; }
+.info address { display: grid; gap: 6px; }
+.info address a { width: fit-content; }
+.info address a:first-child { font-size: 1.24em; font-weight: 600; color: var(--ink); }
+.info address a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.map {
+  margin-top: 24px;
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  color: #101010;
+}
+.map img { width: 100%; height: auto; }
+.pin { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -96%); stroke: white; stroke-width: 1.4; }
+.pin circle { fill: white; }
+.expand { position: absolute; top: 12px; right: 12px; border-radius: 50%; background: white; padding: 6px; }
+.map a:first-child:hover .expand { background: #111; color: white; }
+.map a:last-child { position: absolute; bottom: 0; right: 0; background: #fffe; padding: 2px 8px; font-size: 10px; }
+.map:focus-within { outline: 2px solid #448df5; outline-offset: 3px; }
+@media (max-width: 800px) {
+  .info h1 { margin-bottom: 16px; font-size: 30px; }
+  .info p { line-height: 1.55; }
+  .info hr, .map { margin-top: 20px; }
+  .info hr { margin-bottom: 20px; }
 }
