@@ -149,33 +149,38 @@
 .car img { width: 100%; height: auto; user-select: none; }
 .page[data-dark="true"] .car img { opacity: .74; }
 
-/* All controls use the same 640 × 480 coordinate space as the cutout. */
+/* Hit areas are independent of the photographic light layers. */
 .car button { position: absolute; border-radius: 50%; }
 .light { top: 46.875%; width: 18.75%; height: 16.667%; }
 .left { left: 4.6875%; }
 .right { right: 4.6875%; transform: scaleX(-1); }
-.light svg, .light::before, .light::after {
+
+/* Each 1000 × 350 light map starts at (-100, 150) on the 800 × 600 car.
+   Show the original left/right halves independently, without mirroring. */
+.beam {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
+  top: 25%;
+  width: 62.5%;
+  height: 58.333333%;
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
   pointer-events: none;
+  opacity: 0;
 }
+.left + .beam { left: -12.5%; background-position: left; }
+.right + .beam { right: -12.5%; background-position: right; }
+.light[aria-pressed="true"] + .beam { opacity: 1; }
 
-.light::before {
-  content: '';
-  background: radial-gradient(ellipse, #fff 2%, #c6eaffb3 11%, #93ccff50 33%, transparent 70%);
-  transform: translate(15%, 11%) scale(2.35);
-}
-
-.light[aria-pressed="true"]::before, .light[aria-pressed="true"] svg { opacity: 1; }
 .hazards { left: 45%; top: 53%; width: 10%; height: 13%; }
 .sign { left: 41%; top: 4%; width: 18%; height: 10%; min-height: 28px; }
 .sign[aria-pressed="true"] { box-shadow: 0 0 26px 5px #ffbc24a6, inset 0 0 14px #ffe181; }
 
 .car[data-hazards="true"] .light::after {
   content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
   opacity: 1;
   background: radial-gradient(ellipse at 25% 42%, #fff6bf, #ffa000c9 12%, transparent 42%);
   animation: blink .9s steps(2, end) infinite;
@@ -216,7 +221,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .page, .submit { transition: background-color .18s, color .18s; }
-  .car img, .light svg, .light::before { transition: opacity .16s; }
+  .car img, .beam { transition: opacity .16s; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -256,7 +261,6 @@
 .car:not([inert]) { z-index: 1; }
 .car[data-car="bmw"] .light { top: 45.3%; width: 22%; height: 19.56%; }
 .car[data-car="audi"] .light { top: 44%; width: 22%; height: 19.56%; }
-.car:not([data-car="mers"]) .light::before { transform: translate(-7%, -3%) scale(2.1); }
 .car[data-car="audi"] .hazards, .car[data-car="bmw"] .hazards { top: 50%; width: 18%; left: 41%; }
 .car[data-car="bmw"] img { filter: drop-shadow(0 0 1px #ffffff80); }
 .page[data-dark="true"] .car[data-car="bmw"] img { opacity: 1; }
