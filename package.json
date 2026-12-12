@@ -12,6 +12,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.3",
     "bcryptjs": "^3.0.2",

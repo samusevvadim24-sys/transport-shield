@@ -90,7 +90,7 @@ export default function CustomersTab() {
     setDeleteLoading(true);
     setDeleteError(null);
     try {
-      const { error } = await deleteCustomerRecord(deletingCustomer.id, deletingCustomer.user_id);
+      const { error } = await deleteCustomerRecord(deletingCustomer.id);
       if (error) {
         setDeleteError(error.message || "Не удалось удалить заказчика. Попробуйте ещё раз.");
         return;
