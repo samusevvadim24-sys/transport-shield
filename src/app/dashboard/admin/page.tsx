@@ -7,6 +7,7 @@ import { fetchSystemSettings } from "@/services/settings.service";
 import { AuthService } from "@/services/auth.service";
 import { Topbar, Wait } from "../Desk";
 import dynamic from "next/dynamic";
+import Viewport from "./components/ui/Viewport";
 import ChecksTab from "./components/ChecksTab";
 const CustomersTab = dynamic(() => import("./components/CustomersTab"), {
   loading: () => <Wait>Загрузка…</Wait>,
@@ -129,6 +130,7 @@ export default function AdminDashboardPage(): JSX.Element {
   if (loading) return <Wait full>Проверка доступа…</Wait>;
   return (
     <>
+      <Viewport />
       <Topbar account={account} logout={logout}>
         <nav className="sections" aria-label="Разделы">
           {tabs.map((t) => (
@@ -147,8 +149,10 @@ export default function AdminDashboardPage(): JSX.Element {
       <main className="frame admin">
         <div className="location">
           <MapPin size={17} />
-          {inspectionPointAddress || "Адрес не указан"}
-          {inspectionPointName && <span> · {inspectionPointName}</span>}
+          <div>
+            {inspectionPointAddress || "Адрес не указан"}
+            {inspectionPointName && <span> · {inspectionPointName}</span>}
+          </div>
         </div>
         <h1 className="headline">{tabs.find((t) => t.id === activeTab)?.label}</h1>
         {activeTab === "checks" && <ChecksTab />}

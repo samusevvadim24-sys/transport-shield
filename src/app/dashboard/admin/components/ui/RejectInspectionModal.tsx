@@ -7,7 +7,6 @@ import { updateInspectionMedical } from "../../../../../services/customer-tab.se
 interface RejectInspectionModalProps {
   isOpen: boolean;
   inspection: Inspection | null;
-  rawAlcoholDigits: string;
   rejectReasons: {
     firstAidKit: boolean;
     extinguisher: boolean;
@@ -16,7 +15,7 @@ interface RejectInspectionModalProps {
     lightsFault: boolean;
   };
   onClose: () => void;
-  onAlcoholKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  enterReading: (key: string) => void;
   getFormattedAlcoholNumber: () => number;
   setRejectReasons: React.Dispatch<
     React.SetStateAction<{
@@ -33,10 +32,9 @@ interface RejectInspectionModalProps {
 export default function RejectInspectionModal({
   isOpen,
   inspection,
-  rawAlcoholDigits,
   rejectReasons,
   onClose,
-  onAlcoholKeyDown,
+  enterReading,
   getFormattedAlcoholNumber,
   setRejectReasons,
   onExecute,
@@ -58,8 +56,8 @@ export default function RejectInspectionModal({
   const showMedical = scope === "medical" || scope === "both";
   const showMechanic = scope === "mechanic" || scope === "both";
 
-  const alcoholValue = rawAlcoholDigits === "015" ? 0 : getFormattedAlcoholNumber();
-  const alcoholDisplay = rawAlcoholDigits === "015" ? "0.00" : alcoholValue.toFixed(2);
+  const alcoholValue = getFormattedAlcoholNumber();
+  const alcoholDisplay = alcoholValue.toFixed(2);
   const systolicNumber = systolic.trim() ? Number(systolic) : null;
   const diastolicNumber = diastolic.trim() ? Number(diastolic) : null;
   const hasPressure =
@@ -73,17 +71,10 @@ export default function RejectInspectionModal({
   const mechanicNotAdmitted = Object.values(rejectReasons).some(Boolean);
 
   const handleAlcoholInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (rawAlcoholDigits === "015" && e.key >= "0" && e.key <= "9") {
+    if (/^\d$/.test(e.key) || e.key === "Backspace") {
       e.preventDefault();
-      const backspaceEvent = new KeyboardEvent("keydown", { key: "Backspace" });
-      onAlcoholKeyDown(backspaceEvent as unknown as React.KeyboardEvent<HTMLInputElement>);
-      onAlcoholKeyDown(backspaceEvent as unknown as React.KeyboardEvent<HTMLInputElement>);
-      onAlcoholKeyDown(backspaceEvent as unknown as React.KeyboardEvent<HTMLInputElement>);
-      const digitEvent = new KeyboardEvent("keydown", { key: e.key });
-      onAlcoholKeyDown(digitEvent as unknown as React.KeyboardEvent<HTMLInputElement>);
-      return;
+      enterReading(e.key);
     }
-    onAlcoholKeyDown(e);
   };
 
   const handleExecute = async () => {
@@ -167,11 +158,12 @@ export default function RejectInspectionModal({
             </div>
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label htmlFor="alcohol" className="mb-1 block text-xs font-medium text-slate-700">
                   Показания алкотестера (мг/л):{" "}
-                  <span className="text-xs text-slate-400">(вводите цифры с клавиатуры)</span>
+                  <span className="key-hint text-xs text-slate-400">(вводите цифры с клавиатуры)</span>
                 </label>
                 <input
+                  id="alcohol"
                   aria-label="Показания алкотестера"
                   type="text"
                   readOnly
@@ -180,6 +172,14 @@ export default function RejectInspectionModal({
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-mono font-bold text-slate-900 outline-none focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--ink)]"
                   placeholder="0.00"
                 />
+                <div className="touch-keys" role="group" aria-label="Ввод показаний">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Backspace"].map((key) => (
+                    <button type="button" key={key} disabled={savingMedical} onClick={() => enterReading(key)}
+                      aria-label={key === "Backspace" ? "Стереть цифру" : key === "Clear" ? "Обнулить" : key}>
+                      {key === "Backspace" ? "⌫" : key === "Clear" ? "Сброс" : key}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div>
                 <div className="mb-1 flex items-center gap-2 text-xs font-medium text-slate-700">
@@ -188,8 +188,9 @@ export default function RejectInspectionModal({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-xs text-slate-500">Верхнее</label>
+                    <label htmlFor="sys" className="mb-1 block text-xs text-slate-500">Верхнее</label>
                     <input
+                      id="sys"
                       type="number"
                       inputMode="numeric"
                       aria-label="Верхнее давление"
@@ -202,8 +203,9 @@ export default function RejectInspectionModal({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-slate-500">Нижнее</label>
+                    <label htmlFor="dia" className="mb-1 block text-xs text-slate-500">Нижнее</label>
                     <input
+                      id="dia"
                       type="number"
                       inputMode="numeric"
                       aria-label="Нижнее давление"

@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Edit, Trash2, History } from "lucide-react";
 import { Query, ResetFilters, Wait, Pager } from "../../Desk";
@@ -15,9 +16,12 @@ import {
   updateDriver,
 } from "@/services/drivers-admin.service";
 import { Modal } from "../../Modal";
-import DriverModal from "../components/ui/DriverEditModal";
 import DeleteDriverModal from "../components/ui/DeleteDriverModal";
-import DriverHistoryModal from "../components/ui/DriverHistoryModal";
+
+import { LoadingDialog } from "./ui/MobileTools";
+
+const DriverModal = dynamic(() => import("../components/ui/DriverEditModal"), { loading: LoadingDialog });
+const DriverHistoryModal = dynamic(() => import("../components/ui/DriverHistoryModal"), { loading: LoadingDialog });
 
 const SEARCH_DEBOUNCE_MS = 350;
 function formatDate(value: string | null | undefined): string {
@@ -196,7 +200,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
     );
   }
   return (
-    <div>
+    <div className="directory">
       <div className="metrics">
         <span>
           {filter || debouncedSearch ? "Найдено" : "Всего"} <b>{totalRecords}</b>
@@ -226,9 +230,9 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
           <option value="expired">Просрочены</option>
         </select>
         <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
-        <button className="pill solid" onClick={handleAddDriver}>
+        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить водителя" onClick={handleAddDriver}>
           <Plus size={18} />
-          Добавить водителя
+          <span>Добавить <span className="action-object">водителя</span></span>
         </button>
       </div>
       {failed ? (
@@ -274,6 +278,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
                     {d.name || "Без имени"}
                   </button>
                   <small>{d.customer?.name || "—"}</small>
+                  {d.is_blacklisted && <span className="touch-label danger">Чёрный список</span>}
                 </td>
                 <td data-label="Автомобиль">
                   {d.car_number || "—"}
@@ -290,12 +295,15 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
                   <div className="actions">
                     <button title="История осмотров" onClick={() => handleDriverHistory(d)}>
                       <History />
+                      <span className="touch-label">История</span>
                     </button>
                     <button title="Изменить водителя" onClick={() => handleEditDriver(d)}>
                       <Edit />
+                      <span className="touch-label">Изменить</span>
                     </button>
                     <button title="Удалить водителя" onClick={() => handleDeleteClick(d)}>
                       <Trash2 />
+                      <span className="touch-label">Удалить</span>
                     </button>
                   </div>
                 </td>
@@ -369,16 +377,18 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
           </div>
         </Modal>
       )}
-      <DriverModal
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingDriver(null);
-        }}
-        driver={editingDriver}
-        customers={customers}
-        onSave={handleSaveDriver}
-      />
+      {isModalOpen && (
+        <DriverModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingDriver(null);
+          }}
+          driver={editingDriver}
+          customers={customers}
+          onSave={handleSaveDriver}
+        />
+      )}
       <DeleteDriverModal
         isOpen={isDeleteModalOpen}
         driver={deletingDriver}

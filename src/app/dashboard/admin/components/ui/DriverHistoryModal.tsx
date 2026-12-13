@@ -72,6 +72,7 @@ export default function DriverHistoryModal({ isOpen, driver, onClose }: Props) {
   const invalid = startDate > endDate;
   const loading = !invalid && period !== result?.period;
   const items = loading || invalid ? [] : (result?.data ?? []);
+  const [limit, setLimit] = useState(10);
   const [inputError, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,6 +81,7 @@ export default function DriverHistoryModal({ isOpen, driver, onClose }: Props) {
     let cancelled = false;
     fetchDriverInspectionHistory(driver.id, startDate, endDate).then(({ data, error: fetchError }) => {
       if (cancelled) return;
+      setLimit(10);
       setResult({ period, data, message: fetchError?.message });
     });
     return () => {
@@ -125,7 +127,7 @@ export default function DriverHistoryModal({ isOpen, driver, onClose }: Props) {
     rejected: items.filter((x) => x.overall_status === "Не допущен").length,
     appear: items.filter((x) => x.overall_status === "Явиться").length,
   };
-  const visibleItems = items.slice(0, 10);
+  const visibleItems = items.slice(0, limit);
 
   const renderInspectionDetails = (item: DatabaseInspection) => {
     const overall = statusText(item.overall_status);
@@ -245,6 +247,11 @@ export default function DriverHistoryModal({ isOpen, driver, onClose }: Props) {
             </article>
           );
         })
+      )}
+      {limit < items.length && (
+        <button className="modal-tool more-records" onClick={() => setLimit((n) => n + 10)}>
+          Показать ещё · {items.length - limit}
+        </button>
       )}
     </Modal>
   );

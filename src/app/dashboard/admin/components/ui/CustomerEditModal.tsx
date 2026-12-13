@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { FormLinks } from "./MobileTools";
 import { Modal } from "../../../Modal";
 import { DatabaseCustomer } from "../../../../../types/database.types";
 import { checkCustomerNumber } from "../../../../../services/customers-admin.service";
@@ -196,8 +197,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
     "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm outline-none transition-all focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--ink)]";
   const dateField = (name: "contract_date" | "registration_date", label: string) => (
     <div>
-      <label className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
+      <label htmlFor={`customer-${name}`} className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
       <input
+        id={`customer-${name}`}
         aria-label={label}
         name={name}
         placeholder="ДД.ММ.ГГГГ"
@@ -238,10 +240,12 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
       }
     >
       <form onSubmit={handleSubmit} id="company-form" className="space-y-4">
-        <div className="grid grid-cols-3 gap-2">
+        <FormLinks labels={["Данные", "Договор", "Банк", "Контакты"]} />
+        <div className="company-primary grid grid-cols-3 gap-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">Номер *</label>
+            <label htmlFor="customer-field-1" className="mb-1 block text-xs font-medium text-slate-600">Номер *</label>
             <input
+              id="customer-field-1"
               aria-label="Номер"
               required
               name="number"
@@ -270,8 +274,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">Тип</label>
+            <label htmlFor="customer-field-2" className="mb-1 block text-xs font-medium text-slate-600">Тип</label>
             <select
+              id="customer-field-2"
               aria-label="Тип"
               name="type"
               className={inputClass}
@@ -286,8 +291,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">Название *</label>
+            <label htmlFor="customer-field-3" className="mb-1 block text-xs font-medium text-slate-600">Название *</label>
             <input
+              id="customer-field-3"
               aria-label="Название"
               required
               name="name"
@@ -302,8 +308,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">УНП</label>
+            <label htmlFor="customer-field-4" className="mb-1 block text-xs font-medium text-slate-600">УНП</label>
             <input
+              id="customer-field-4"
               aria-label="УНП"
               name="unp"
               placeholder="193123456"
@@ -316,8 +323,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">Юридический адрес</label>
+            <label htmlFor="customer-field-5" className="mb-1 block text-xs font-medium text-slate-600">Юридический адрес</label>
             <input
+              id="customer-field-5"
               aria-label="Юридический адрес"
               name="address"
               placeholder="г. Минск, ул. ..."
@@ -332,8 +340,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
         <h3 className="group-title">Договор и регистрация</h3>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">№ договора</label>
+            <label htmlFor="customer-field-6" className="mb-1 block text-xs font-medium text-slate-600">№ договора</label>
             <input
+              id="customer-field-6"
               aria-label="№ договора"
               name="contract_number"
               placeholder="12/3-а"
@@ -348,10 +357,11 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
+            <label htmlFor="customer-field-7" className="mb-1 block text-xs font-medium text-slate-600">
               № свидетельства о регистрации
             </label>
             <input
+              id="customer-field-7"
               aria-label="№ свидетельства о регистрации"
               name="registration_number"
               placeholder="193123456"
@@ -365,10 +375,11 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600">
+          <label htmlFor="customer-field-8" className="mb-1 block text-xs font-medium text-slate-600">
             Полное ФИО директора / представителя (род. падеж)
           </label>
           <input
+            id="customer-field-8"
             aria-label="Полное ФИО директора / представителя (род. падеж)"
             name="director_name"
             placeholder="Иванова Ивана Ивановича"
@@ -382,8 +393,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
         <h3 className="group-title">Банковские реквизиты</h3>
         <div className="grid grid-cols-3 gap-2">
           <div className="col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-600">Расчетный счет (IBAN)</label>
+            <label htmlFor="customer-field-9" className="mb-1 block text-xs font-medium text-slate-600">Расчетный счет (IBAN)</label>
             <input
+              id="customer-field-9"
               aria-label="Расчетный счет (IBAN)"
               name="bank_account"
               placeholder="BY38OLMP3015..."
@@ -394,8 +406,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">БИК банка</label>
+            <label htmlFor="customer-field-10" className="mb-1 block text-xs font-medium text-slate-600">БИК банка</label>
             <input
+              id="customer-field-10"
               aria-label="БИК банка"
               name="bank_bic"
               placeholder="OLMPBY2X"
@@ -409,8 +422,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600">Наименование банка</label>
+          <label htmlFor="customer-field-11" className="mb-1 block text-xs font-medium text-slate-600">Наименование банка</label>
           <input
+            id="customer-field-11"
             aria-label="Наименование банка"
             name="bank_name"
             placeholder="ЗАО «Приорбанк»"
@@ -424,8 +438,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
         <h3 className="group-title">Контакты</h3>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">Контактное лицо</label>
+            <label htmlFor="customer-field-12" className="mb-1 block text-xs font-medium text-slate-600">Контактное лицо</label>
             <input
+              id="customer-field-12"
               aria-label="Контактное лицо"
               name="contact_person"
               placeholder="Петров П.П."
@@ -436,10 +451,12 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">Телефон</label>
+            <label htmlFor="customer-field-13" className="mb-1 block text-xs font-medium text-slate-600">Телефон</label>
             <input
+              id="customer-field-13"
               aria-label="Телефон"
               name="phone"
+              inputMode="tel"
               placeholder="+375 (29) 123-45-67"
               type="text"
               value={formData.phone || ""}
@@ -450,8 +467,9 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600">Email</label>
+          <label htmlFor="customer-field-14" className="mb-1 block text-xs font-medium text-slate-600">Email</label>
           <input
+            id="customer-field-14"
             aria-label="Email"
             name="email"
             placeholder="info@company.by"

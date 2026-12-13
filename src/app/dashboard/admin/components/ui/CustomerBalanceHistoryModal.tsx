@@ -16,14 +16,16 @@ interface CustomerBalanceHistoryModalProps {
   onClose: () => void;
 }
 
+const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
+  return dateFormatter.format(new Date(value));
 }
 
 async function downloadExcel(customer: DatabaseCustomer, items: CustomerInspectionCharge[]) {
@@ -60,6 +62,7 @@ export default function CustomerBalanceHistoryModal({
   customer,
   onClose,
 }: CustomerBalanceHistoryModalProps) {
+  const [limit, setLimit] = useState(20);
   const [items, setItems] = useState<CustomerInspectionCharge[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +138,7 @@ export default function CustomerBalanceHistoryModal({
       ) : !items.length ? (
         <p className="wait">Списаний за прохождение осмотров пока нет.</p>
       ) : (
-        items.map((item) => (
+        items.slice(0, limit).map((item) => (
           <article className="ledger" key={item.id}>
             <div>
               <strong>{item.driver_name || "Водитель без имени"}</strong>
@@ -152,6 +155,11 @@ export default function CustomerBalanceHistoryModal({
             </div>
           </article>
         ))
+      )}
+      {!loading && !error && limit < items.length && (
+        <button className="modal-tool more-records" onClick={() => setLimit((n) => n + 20)}>
+          Показать ещё · {items.length - limit}
+        </button>
       )}
     </Modal>
   );
