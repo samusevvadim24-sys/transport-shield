@@ -1,9 +1,5 @@
-import bcryptjs from 'bcryptjs';
-import { supabase } from '@/lib/supabase';
-import { User, UserSession } from '@/types/database.types';
+import { UserSession } from '@/types/database.types';
 
-export const SESSION_KEY = 'ts_user_session';
-export const LEGACY_SESSION_KEY = 'currentUser';
 export const AUTH_CHANGE_EVENT = 'ts-auth-change';
 
 const getDashboardPath = (role: UserSession['role'] | string | undefined) => {
@@ -18,140 +14,78 @@ const getDashboardPath = (role: UserSession['role'] | string | undefined) => {
 export { getDashboardPath };
 
 const emitAuthChange = () => {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
-  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
 };
 
-/**
- * Хеширует пароль с использованием bcryptjs
- * @param password - исходный пароль
- * @returns хешированный пароль
- */
-export async function hashPassword(password: string): Promise<string> {
-  const salt = await bcryptjs.genSalt(10);
-  return bcryptjs.hash(password, salt);
-}
-
-/**
- * Проверяет соответствие пароля с его хешем
- * @param password - исходный пароль
- * @param passwordHash - хеш пароля из БД
- * @returns true если пароли совпадают
- */
-export async function verifyPassword(password: string, passwordHash: string): Promise<boolean> {
-  try {
-    return await bcryptjs.compare(password, passwordHash);
-  } catch {
-    return false;
-  }
-}
-
 export const AuthService = {
-  /**
-   * Авторизация строго по таблице users (полю login).
-   * Сессия хранится в localStorage и переживает перезапуск браузера.
-   */
   async login(loginStr: string, passwordStr: string): Promise<UserSession> {
-    const cleanLogin = loginStr.trim();
-    const cleanPassword = passwordStr.trim();
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ login: loginStr.trim(), password: passwordStr.trim() }),
+    });
 
-    if (!cleanLogin || !cleanPassword) {
-      throw new Error('Логин и пароль обязательны');
-    }
+    let body: { error?: string; session?: UserSession } = {};
+    try { body = await response.json(); } catch { /* ignore invalid response */ }
+    if (!response.ok || !body.session) throw new Error(body.error || 'Не удалось выполнить вход');
 
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('id, login, password, role')
-      .eq('login', cleanLogin)
-      .maybeSingle();
-
-    if (error) {
-      console.error('Ошибка Supabase при авторизации:', error.message);
-      throw new Error('Ошибка соединения с базой данных');
-    }
-
-    if (!user) throw new Error('Пользователь с таким логином не найден');
-
-    // Проверка пароля с использованием bcryptjs
-    const isPasswordValid = await verifyPassword(cleanPassword, user.password);
-    if (!isPasswordValid) throw new Error('Неверный пароль');
-
-    const role = user.role as User['role'];
-    if (!getDashboardPath(role)) throw new Error('Для пользователя не настроена роль');
-
-    const session: UserSession = {
-      id: user.id,
-      login: user.login,
-      role,
-    };
+    const session = body.session;
+    if (!getDashboardPath(session.role)) throw new Error('Для пользователя не настроена роль');
 
     if (typeof window !== 'undefined') {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      localStorage.removeItem(LEGACY_SESSION_KEY);
+      // Оставляем только безопасные метаданные сессии для legacy UI-кода.
+      // Источником истины для авторизации остаётся HttpOnly cookie/server session.
+      localStorage.setItem('ts_user_session', JSON.stringify(session));
+      localStorage.removeItem('currentUser');
       emitAuthChange();
     }
 
     return session;
   },
 
-  getSession(): UserSession | null {
+  async getServerSession(): Promise<UserSession | null> {
     if (typeof window === 'undefined') return null;
-
-    const data = localStorage.getItem(SESSION_KEY);
-    if (data) {
-      try {
-        const session = JSON.parse(data) as UserSession;
-        if (session?.id && session?.login && getDashboardPath(session.role)) {
-          return session;
-        }
-      } catch {
-        // Повреждённая canonical-сессия будет заменена ниже или удалена.
-      }
-      localStorage.removeItem(SESSION_KEY);
-    }
-
-    // Однократно поддерживаем старый ключ, чтобы уже авторизованные
-    // пользователи не были принудительно разлогинены после обновления.
-    const legacy = localStorage.getItem(LEGACY_SESSION_KEY);
-    if (!legacy) return null;
-
     try {
-      const session = JSON.parse(legacy) as UserSession;
-      if (session?.id && session?.login && getDashboardPath(session.role)) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-        localStorage.removeItem(LEGACY_SESSION_KEY);
-        return session;
-      }
+      const response = await fetch('/api/auth/session', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!response.ok) return null;
+      const body = await response.json() as { session?: UserSession };
+      const session = body.session;
+      return session?.id && session.login && getDashboardPath(session.role) ? session : null;
     } catch {
-      // Игнорируем повреждённые данные ниже.
+      return null;
     }
-
-    localStorage.removeItem(LEGACY_SESSION_KEY);
-    return null;
   },
 
-  logout() {
+  async logout() {
     if (typeof window === 'undefined') return;
-
-    localStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem(LEGACY_SESSION_KEY);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch {
+      // Cookie/session cleanup is handled by the server route.
+    }
+    localStorage.removeItem('ts_user_session');
+    localStorage.removeItem('currentUser');
     emitAuthChange();
   },
 
   subscribe(callback: (session: UserSession | null) => void) {
     if (typeof window === 'undefined') return () => undefined;
 
-    const notify = () => callback(AuthService.getSession());
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === SESSION_KEY || event.key === LEGACY_SESSION_KEY) notify();
+    let disposed = false;
+    const notify = async () => {
+      const session = await AuthService.getServerSession();
+      if (!disposed) callback(session);
     };
 
-    window.addEventListener('storage', handleStorage);
+    void notify();
     window.addEventListener(AUTH_CHANGE_EVENT, notify);
 
     return () => {
-      window.removeEventListener('storage', handleStorage);
+      disposed = true;
       window.removeEventListener(AUTH_CHANGE_EVENT, notify);
     };
   },
