@@ -191,7 +191,7 @@
   pointer-events: none;
   z-index: 1;
   opacity: 1;
-  background: radial-gradient(ellipse at 25% 42%, #fff6bf, #ffa000c9 12%, transparent 42%);
+  background: radial-gradient(ellipse at var(--indicator, 25% 42%), #fff6bf, #ffa000c9 12%, transparent 42%);
   animation: blink .9s linear infinite;
   will-change: opacity;
 }
@@ -269,11 +269,15 @@
 .stage .car { position: absolute; inset: 0; }
 .car[inert] { opacity: 0; pointer-events: none; }
 .car:not([inert]) { z-index: 1; }
-.car[data-car="bmw"] .light { top: 45.3%; width: 22%; height: 19.56%; }
+.car[data-car="tesla"] .light {
+  --indicator: 36% 27%;
+  top: 42%;
+  width: 20%;
+  height: 18%;
+}
+.car[data-car="tesla"] .hazards { top: 47%; width: 14%; left: 43%; }
 .car[data-car="audi"] .light { top: 44%; width: 22%; height: 19.56%; }
-.car[data-car="audi"] .hazards, .car[data-car="bmw"] .hazards { top: 50%; width: 18%; left: 41%; }
-.car[data-car="bmw"] img { filter: drop-shadow(0 0 1px #ffffff80); }
-.page[data-dark="true"] .car[data-car="bmw"] img { opacity: 1; }
+.car[data-car="audi"] .hazards { top: 50%; width: 18%; left: 41%; }
 .page[data-dark="true"] .stage::before {
   inset: 0 -10%;
   background: radial-gradient(ellipse, #555c67 0%, #2c3038 45%, transparent 71%);
@@ -324,23 +328,6 @@
 }
 
 .page[data-info="true"] .header { border-bottom: 1px solid var(--line); }
-.page[data-info="true"] .content {display:flex; flex-direction:column; align-items:stretch;gap:36px;padding:clamp(28px,6vw,88px) 0;}
-.page[data-info="true"] .panel {width:100%;max-width:none;}
-.page[data-info="true"] .themes {align-self:flex-start;margin:0;box-shadow:none;}
-.info {display:grid;grid-template-columns:1fr 1.3fr;align-items:start;gap:24px 6vw;}
-.info h1 {font-size:clamp(36px,4.5vw,68.4px);grid-row:span 3;margin:0;}
-.info p, .info address {max-width:60ch;font-size:clamp(15.3px,1.395vw,21.6px);color:var(--ink);}
-.info hr {margin:0;}
-.info .submit {width:fit-content;padding:0 28px;}
-.info .map {margin:0; border-radius:10px;}
-@media(max-width:800px){.info{display:flex;flex-direction:column;align-items:stretch}.info .submit{width:100%}}
 @media(prefers-reduced-motion:reduce){.sign::after{transition:none}}
 
 .page[data-dark="true"] .sign::after { background:radial-gradient(ellipse, #fff19c40 0%, #ffca3566 23%, #ffb12126 45%, transparent 72%); }
-
-@media screen {
-  @supports (zoom: 0.9) {
-    .page[data-info="true"] { zoom: 0.9; min-height: calc(100svh / 0.9); }
-    .page[data-info="true"] .content { min-height: calc(100svh / 0.9 - var(--header)); }
-  }
-}

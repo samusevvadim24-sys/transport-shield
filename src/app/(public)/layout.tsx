@@ -9,9 +9,11 @@ import styles from "./public.module.css";
 
 const pages = [
   { href: "/login", label: "Главная", car: "mers" },
-  { href: "/about", label: "О нас", car: "bmw" },
+  { href: "/about", label: "О нас", car: "tesla" },
   { href: "/contacts", label: "Контакты", car: "audi" },
 ] as const;
+
+const models = pages.map(({ car }) => car);
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -99,18 +101,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         <div ref={panel} className={styles.panel}>
           {children}
         </div>
-        {index === 0 ? (
-          <Taxi models={[pages[0].car]} index={index} dark={dark} onTheme={setDark} />
-        ) : (
-          <div className={styles.themes} role="group" aria-label="Тема оформления">
-            <button aria-pressed={!dark} onClick={() => setDark(false)}>
-              Светлая
-            </button>
-            <button aria-pressed={dark} onClick={() => setDark(true)}>
-              Тёмная
-            </button>
-          </div>
-        )}
+        <Taxi models={models} index={index} dark={dark} onTheme={setDark} />
       </main>
     </div>
   );
