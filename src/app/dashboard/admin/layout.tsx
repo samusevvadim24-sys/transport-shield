@@ -1,3 +1,4 @@
+import './mobile.css';
 import { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -23,5 +24,5 @@ export default async function AdminLayout({
     redirect('/login');
   }
 
-  return <>{children}</>;
+  return <div className="admin-space">{children}</div>;
 }

@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Edit, Trash2, History, FileText } from "lucide-react";
 import { Query, ResetFilters, Wait, Pager } from "../../Desk";
@@ -13,11 +14,14 @@ import {
   updateCustomer,
   CUSTOMERS_PAGE_SIZE,
 } from "../../../../services/customers-admin.service";
-import CustomerModal from "../components/ui/CustomerEditModal";
 import DeleteCustomerModal from "../components/ui/DeleteCustomerModal";
-import CustomerBalanceTopUpModal from "../components/ui/CustomerBalanceTopUpModal";
 
-import CustomerBalanceHistoryModal from "./ui/CustomerBalanceHistoryModal";
+import { LoadingDialog } from "./ui/MobileTools";
+
+const CustomerModal = dynamic(() => import("../components/ui/CustomerEditModal"), { loading: LoadingDialog });
+const CustomerBalanceTopUpModal = dynamic(() => import("../components/ui/CustomerBalanceTopUpModal"), { loading: LoadingDialog });
+const CustomerBalanceHistoryModal = dynamic(() => import("./ui/CustomerBalanceHistoryModal"), { loading: LoadingDialog });
+
 const SEARCH_DEBOUNCE_MS = 350;
 
 function pluralizeRecords(count: number): string {
@@ -181,7 +185,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
   };
 
   return (
-    <div>
+    <div className="directory">
       <div className="metrics">
         <span>
           {filter || debouncedSearch ? "Найдено" : "Компаний"} <b>{totalRecords}</b>
@@ -205,9 +209,9 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
           <option value="debt">Задолженность</option>
         </select>
         <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
-        <button className="pill solid" onClick={openCreate}>
+        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить заказчика" onClick={openCreate}>
           <Plus size={18} />
-          Добавить заказчика
+          <span>Добавить <span className="action-object">заказчика</span></span>
         </button>
       </div>
       {failed ? (
@@ -236,7 +240,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
               return (
                 <tr key={c.id}>
                   <td className="person">
-                    <button className="link" title="История списаний" onClick={() => showHistory(c)}>
+                    <button className="link" aria-haspopup="dialog" title="История списаний" onClick={() => showHistory(c)}>
                       {c.type} {c.name}
                     </button>
                     <small>
@@ -259,9 +263,12 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                   </td>
                   <td data-label="Баланс, BYN">
                     <div className="amount">
-                      <strong className={balance < 0 ? "danger" : ""}>{balance.toFixed(2)}</strong>
+                      <strong className={balance < 0 ? "danger" : ""}>
+                        {balance.toFixed(2)}<span className="touch-label"> BYN</span>
+                      </strong>
                       <button title="Пополнить баланс" onClick={() => openBalance(c)}>
                         <Plus size={17} />
+                        <span className="touch-label">Пополнить</span>
                       </button>
                     </div>
                   </td>
@@ -282,12 +289,15 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                     <div className="actions">
                       <button title="История списаний" onClick={() => showHistory(c)}>
                         <History />
+                        <span className="touch-label">История</span>
                       </button>
                       <button title="Изменить заказчика" onClick={() => openEdit(c)}>
                         <Edit />
+                        <span className="touch-label">Изменить</span>
                       </button>
                       <button title="Удалить заказчика" onClick={() => openDelete(c)}>
                         <Trash2 />
+                        <span className="touch-label">Удалить</span>
                       </button>
                     </div>
                   </td>
@@ -307,15 +317,17 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
       {history && (
         <CustomerBalanceHistoryModal isOpen={!!history} customer={history} onClose={() => showHistory(null)} />
       )}
-      <CustomerModal
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingCustomer(null);
-        }}
-        customer={editingCustomer}
-        onSave={handleSaveCustomer}
-      />
+      {isModalOpen && (
+        <CustomerModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingCustomer(null);
+          }}
+          customer={editingCustomer}
+          onSave={handleSaveCustomer}
+        />
+      )}
       <DeleteCustomerModal
         isOpen={isDeleteModalOpen}
         customer={deletingCustomer}

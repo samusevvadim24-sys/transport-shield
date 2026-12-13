@@ -230,6 +230,7 @@ export default function AdminSettingsTab() {
                 <input
                   className={inputClass}
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="0.01"
                   value={v.medical_exam_price}
@@ -240,6 +241,7 @@ export default function AdminSettingsTab() {
                 <input
                   className={inputClass}
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="0.01"
                   value={v.mechanic_exam_price}
@@ -276,6 +278,7 @@ export default function AdminSettingsTab() {
               <Field label="УНП">
                 <input
                   className={inputClass}
+                  inputMode="numeric"
                   value={v.organization_unp}
                   onChange={(e) => set("organization_unp", e.target.value)}
                   placeholder="УНП"
@@ -284,6 +287,7 @@ export default function AdminSettingsTab() {
               <Field label="Телефон">
                 <input
                   className={inputClass}
+                  inputMode="tel"
                   value={v.organization_phone}
                   onChange={(e) => set("organization_phone", e.target.value)}
                   placeholder="Телефон"
@@ -305,6 +309,7 @@ export default function AdminSettingsTab() {
                 <input
                   className={inputClass}
                   type="password"
+                  autoComplete="current-password"
                   value={pw.current}
                   onChange={(e) => setPw((x) => ({ ...x, current: e.target.value }))}
                   placeholder="Введите текущий пароль"
@@ -314,6 +319,7 @@ export default function AdminSettingsTab() {
                 <input
                   className={inputClass}
                   type="password"
+                  autoComplete="new-password"
                   value={pw.next}
                   onChange={(e) => setPw((x) => ({ ...x, next: e.target.value }))}
                   placeholder="Введите новый пароль"
@@ -323,6 +329,7 @@ export default function AdminSettingsTab() {
                 <input
                   className={inputClass}
                   type="password"
+                  autoComplete="new-password"
                   value={pw.repeat}
                   onChange={(e) => setPw((x) => ({ ...x, repeat: e.target.value }))}
                   placeholder="Повторите новый пароль"

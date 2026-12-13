@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import { JournalTools } from "./ui/MobileTools";
 import { Notice } from "../../Modal";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Download, X, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
@@ -181,7 +182,7 @@ export default function ChecksTab({}: ChecksTabProps) {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [inspectionToReject, setInspectionToReject] = useState<Inspection | null>(null);
 
-  const [rawAlcoholDigits, setRawAlcoholDigits] = useState<string>("015");
+  const [rawAlcoholDigits, setRawAlcoholDigits] = useState<string>("000");
 
   const [rejectReasons, setRejectReasons] = useState<{
     firstAidKit: boolean;
@@ -279,7 +280,7 @@ export default function ChecksTab({}: ChecksTabProps) {
 
   const openRejectModal = (item: Inspection) => {
     setInspectionToReject(item);
-    setRawAlcoholDigits("015");
+    setRawAlcoholDigits("000");
     setRejectReasons({
       firstAidKit: false,
       extinguisher: false,
@@ -290,21 +291,11 @@ export default function ChecksTab({}: ChecksTabProps) {
     setRejectModalOpen(true);
   };
 
-  const handleAlcoholKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key >= "0" && e.key <= "9") {
-      e.preventDefault();
-      setRawAlcoholDigits((prev) => {
-        const next = prev + e.key;
-        if (next.length > 3) return next.slice(1);
-        return next;
-      });
-    } else if (e.key === "Backspace") {
-      e.preventDefault();
-      setRawAlcoholDigits((prev) => {
-        const next = "0" + prev.slice(0, -1);
-        return next.slice(-3);
-      });
-    }
+  // The on-screen keypad and physical keyboard share one fixed-point value.
+  const enterReading = (key: string) => {
+    if (/^\d$/.test(key)) setRawAlcoholDigits((prev) => (prev + key).slice(-3));
+    if (key === "Backspace") setRawAlcoholDigits((prev) => "0" + prev.slice(0, -1));
+    if (key === "Clear") setRawAlcoholDigits("000");
   };
 
   const getFormattedAlcoholNumber = (): number => {
@@ -874,6 +865,24 @@ export default function ChecksTab({}: ChecksTabProps) {
         </div>
         <div className="tools journal-tools">
           <Query value={query} onChange={setQuery} hint="ФИО, госномер или ВУ" />
+          <JournalTools
+            start={startDateFilter}
+            end={endDateFilter}
+            apply={({ start, end }) => {
+              setStartDateFilter(start);
+              setEndDateFilter(end);
+              setActiveQuickPeriod(null);
+              setCurrentPage(1);
+              setStartPickerOpen(false);
+              setEndPickerOpen(false);
+            }}
+            today={handleSelectToday}
+            week={handleSelectCurrentWeek}
+            month={handleSelectCurrentMonth}
+            progress={exporting ? `${exportProgress.current}/${exportProgress.total}` : ""}
+            medical={handleExportMedical}
+            mechanic={handleExportMechanic}
+          />
           <details
             className="pop"
             name="journal-choices"
@@ -1222,10 +1231,9 @@ export default function ChecksTab({}: ChecksTabProps) {
         <RejectInspectionModal
           isOpen={rejectModalOpen}
           inspection={inspectionToReject}
-          rawAlcoholDigits={rawAlcoholDigits}
           rejectReasons={rejectReasons}
           onClose={() => setRejectModalOpen(false)}
-          onAlcoholKeyDown={handleAlcoholKeyDown}
+          enterReading={enterReading}
           getFormattedAlcoholNumber={getFormattedAlcoholNumber}
           setRejectReasons={setRejectReasons}
           onExecute={handleRejectExecute}

@@ -3,6 +3,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 
+import { FormLinks } from "./MobileTools";
 import { Modal } from "../../../Modal";
 import type { Driver, DriverFormData, CustomerOption, InspectionScope } from "@/types/database.types";
 import { getNextDriverNumber } from "@/services/drivers-admin.service";
@@ -51,6 +52,7 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [customerQuery, setCustomerQuery] = useState("");
+  const [optionLimit, setOptionLimit] = useState(30);
   const [showCustomers, setShowCustomers] = useState(false);
   const [numberLoading, setNumberLoading] = useState(false);
   useEffect(() => {
@@ -158,8 +160,9 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
   };
   const dateField = (name: keyof DriverFormData, label: string) => (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-slate-600">{label}</label>
+      <label htmlFor={`driver-${name}`} className="mb-1.5 block text-xs font-medium text-slate-600">{label}</label>
       <input
+        id={`driver-${name}`}
         aria-label={label}
         inputMode="numeric"
         value={displayDate(formData[name] as string)}
@@ -198,6 +201,7 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
       }
     >
       <form id="driver-form" onSubmit={handleSubmit}>
+        <FormLinks labels={["Водитель", "Документы", "Доступ"]} />
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           <div className="grid grid-cols-3 gap-3 sm:col-span-2">
             <div>
@@ -212,15 +216,29 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
                 )}
               </div>
             </div>
-            <div className="relative col-span-2">
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">Фирма (Заказчик) *</label>
+            <div
+              className="relative col-span-2 customer-picker"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setShowCustomers(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && showCustomers) {
+                  e.preventDefault();
+                  setShowCustomers(false);
+                }
+              }}
+            >
+              <label htmlFor="driver-field-1" className="mb-1.5 block text-xs font-medium text-slate-600">Фирма (Заказчик) *</label>
               <input
+                id="driver-field-1"
                 aria-label="Фирма (Заказчик)"
                 required
                 value={customerQuery}
                 onFocus={() => setShowCustomers(true)}
+                onClick={() => setShowCustomers(true)}
                 onChange={(e) => {
                   setCustomerQuery(e.target.value);
+                  setOptionLimit(30);
                   setShowCustomers(true);
                   if (selectedCustomer && e.target.value !== selectedCustomer.name)
                     setFormData((prev) => ({ ...prev, customer_id: "", driver_id: "", login: "" }));
@@ -230,7 +248,7 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
               />
               {showCustomers && filteredCustomers.length > 0 && (
                 <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                  {filteredCustomers.map((c) => (
+                  {filteredCustomers.slice(0, optionLimit).map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -244,13 +262,24 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
                       )}
                     </button>
                   ))}
+                  {optionLimit < filteredCustomers.length && (
+                    <button type="button" className="modal-tool more-records"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setOptionLimit((limit) => limit + 30)}>
+                      Показать ещё · {filteredCustomers.length - optionLimit}
+                    </button>
+                  )}
                 </div>
+              )}
+              {showCustomers && !filteredCustomers.length && (
+                <p role="status" className="text-xs text-slate-500">Заказчики не найдены</p>
               )}
             </div>
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">ФИО водителя *</label>
+            <label htmlFor="driver-field-2" className="mb-1.5 block text-xs font-medium text-slate-600">ФИО водителя *</label>
             <input
+              id="driver-field-2"
               aria-label="ФИО водителя"
               required
               value={formData.name}
@@ -303,8 +332,9 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
           </div>
           <h3 className="group-title sm:col-span-2">Документы и автомобиль</h3>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">Серия и номер В/У</label>
+            <label htmlFor="driver-field-3" className="mb-1.5 block text-xs font-medium text-slate-600">Серия и номер В/У</label>
             <input
+              id="driver-field-3"
               aria-label="Серия и номер В/У"
               value={formData.license_number}
               onChange={(e) => setField("license_number", e.target.value.toUpperCase())}
@@ -317,8 +347,9 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
           {dateField("tech_inspection_expiry", "Техосмотр (окончание)")}
           {dateField("insurance_expiry", "Страховка А6 (окончание)")}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">Марка автомобиля</label>
+            <label htmlFor="driver-field-4" className="mb-1.5 block text-xs font-medium text-slate-600">Марка автомобиля</label>
             <input
+              id="driver-field-4"
               aria-label="Марка автомобиля"
               value={formData.car_brand}
               onChange={(e) => setField("car_brand", e.target.value)}
@@ -327,8 +358,9 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">Гос. номер</label>
+            <label htmlFor="driver-field-5" className="mb-1.5 block text-xs font-medium text-slate-600">Гос. номер</label>
             <input
+              id="driver-field-5"
               aria-label="Гос. номер"
               value={formData.car_number}
               onChange={(e) => setField("car_number", e.target.value.toUpperCase())}
@@ -347,10 +379,12 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
             <p className="mt-1 text-xs text-slate-400">Логин автоматически совпадает с номером водителя</p>
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">Пароль {!driver && "*"}</label>
+            <label htmlFor="driver-field-6" className="mb-1.5 block text-xs font-medium text-slate-600">Пароль {!driver && "*"}</label>
             <input
+              id="driver-field-6"
               aria-label="Пароль"
               type="password"
+              autoComplete="new-password"
               required={!driver}
               value={formData.password || ""}
               onChange={(e) => setField("password", e.target.value)}
