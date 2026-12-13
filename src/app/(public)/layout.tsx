@@ -8,8 +8,8 @@ import Taxi from "./Taxi";
 import styles from "./public.module.css";
 
 const pages = [
-  { href: "/login", label: "Главная", car: "mers" },
-  { href: "/about", label: "О нас", car: "tesla" },
+  { href: "/login", label: "Главная", car: "tesla" },
+  { href: "/about", label: "О нас", car: "mers" },
   { href: "/contacts", label: "Контакты", car: "audi" },
 ] as const;
 
