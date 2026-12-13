@@ -23,11 +23,12 @@ export default function DriverSidebar({ driver, isOpen, onClose, daysLeft }: Pro
   return (
     <>
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto bg-slate-50 p-4 shadow-xl transition-transform md:relative md:col-span-1 md:w-auto md:translate-x-0 md:overflow-visible md:bg-transparent md:p-0 md:shadow-none ${isOpen ? "translate-x-0" : "-translate-x-full"}`}
+        data-expanded={isOpen}
+        className={`driver-menu fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto bg-slate-50 p-4 shadow-xl transition-transform md:relative md:col-span-1 md:w-auto md:translate-x-0 md:overflow-visible md:bg-transparent md:p-0 md:shadow-none ${isOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="mb-4 flex items-center justify-between md:hidden">
           <h2 className="text-lg font-bold">Информация</h2>
-          <button onClick={onClose} aria-label="Закрыть меню">
+          <button className="modal-x" onClick={onClose} aria-label="Закрыть меню">
             <XCircle size={24} />
           </button>
         </div>

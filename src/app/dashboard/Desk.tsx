@@ -39,38 +39,9 @@ export function Desk({ children }: { children: ReactNode }) {
       for (const d of document.querySelectorAll<HTMLDetailsElement>(".desk details[open]"))
         if (!d.contains(e.target)) d.open = false;
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "Tab" && e.key !== "Escape") return;
-      const modal = document.querySelector<HTMLElement>(".desk .modal");
-      if (!modal) return;
-      const controls = Array.from(
-        modal.querySelectorAll<HTMLElement>(
-          "button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled)",
-        ),
-      ).filter((el) => el.getClientRects().length > 0);
-      if (e.key === "Escape") {
-        const close = controls.find(
-          (el) => el.getAttribute("aria-label") === "Закрыть" || /^Отмен(а|ить)$/.test(el.innerText.trim()),
-        );
-        if (close) {
-          e.preventDefault();
-          e.stopPropagation();
-          close.click();
-        }
-        return;
-      }
-      const first = controls[0],
-        last = controls.at(-1);
-      if (!modal.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", dismiss);
     return () => {
       document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", onKey, true);
     };
   }, []);
   return (

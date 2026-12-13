@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import { Notice } from "../../Modal";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Download, X, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { Inspection } from "../../../../types/database.types";
@@ -36,6 +37,7 @@ interface ChecksTabProps {
 }
 
 export default function ChecksTab({}: ChecksTabProps) {
+  const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [opened, setOpened] = useState<string | null>(null);
@@ -154,6 +156,7 @@ export default function ChecksTab({}: ChecksTabProps) {
   const [exportingMedical, setExportingMedical] = useState(false);
   const [exportProgress, setExportProgress] = useState({ current: 0, total: 0 });
 
+  const [deleting, setDeleting] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [inspectionToDelete, setInspectionToDelete] = useState<Inspection | null>(null);
 
@@ -239,7 +242,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       const { error } = await updateInspectionApprove(docId, now);
       if (!error) reload((n) => n + 1);
       if (error) {
-        alert(`Не удалось обновить статус: ${error.message}`);
+        setNotice(`Не удалось обновить статус: ${error.message}`);
       }
     } catch (err) {
       console.error("Ошибка:", err);
@@ -252,7 +255,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       const { error } = await updateInspectionSummon(docId, now);
       if (!error) reload((n) => n + 1);
       if (error) {
-        alert(`Не удалось установить статус «Явиться»: ${error.message}`);
+        setNotice(`Не удалось установить статус «Явиться»: ${error.message}`);
       }
     } catch (err) {
       console.error("Ошибка:", err);
@@ -325,7 +328,7 @@ export default function ChecksTab({}: ChecksTabProps) {
 
       if (!error) reload((n) => n + 1);
       if (error) {
-        alert(`Не удалось обновить статус: ${error.message}`);
+        setNotice(`Не удалось обновить статус: ${error.message}`);
       }
     } catch (err) {
       console.error("Ошибка:", err);
@@ -340,7 +343,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       const { error } = await updateInspectionReset(docId);
       if (!error) reload((n) => n + 1);
       if (error) {
-        alert(`Не удалось сбросить статус: ${error.message}`);
+        setNotice(`Не удалось сбросить статус: ${error.message}`);
       }
     } catch (err) {
       console.error("Ошибка:", err);
@@ -353,18 +356,20 @@ export default function ChecksTab({}: ChecksTabProps) {
   };
 
   const handleDeleteExecute = async () => {
-    if (!inspectionToDelete) return;
+    if (!inspectionToDelete || deleting) return;
+    setDeleting(true);
 
     try {
       const { error } = await deleteInspectionRecord(inspectionToDelete.docId);
       if (!error) reload((n) => n + 1);
       if (error) {
-        alert(`Не удалось удалить запись: ${error.message}`);
+        setNotice(`Не удалось удалить запись: ${error.message}`);
         return;
       }
     } catch (err) {
       console.error("Ошибка:", err);
     } finally {
+      setDeleting(false);
       setDeleteModalOpen(false);
       setInspectionToDelete(null);
     }
@@ -400,7 +405,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       } while (allInspections.length < totalCount);
 
       if (allInspections.length === 0) {
-        alert("Нет данных для экспорта");
+        setNotice("Нет данных для экспорта");
         return;
       }
 
@@ -416,7 +421,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       });
 
       if (filteredInspections.length === 0) {
-        alert("Нет записей со статусами «Допущен» или «Не допущен» за выбранный период");
+        setNotice("Нет записей со статусами «Допущен» или «Не допущен» за выбранный период");
         return;
       }
 
@@ -589,7 +594,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       XLSX.writeFile(workbook, `Medical_Journal_${periodPart}.xlsx`);
     } catch (error) {
       console.error("Ошибка при экспорте:", error);
-      alert("Не удалось сформировать журнал медика.");
+      setNotice("Не удалось сформировать журнал медика.");
     } finally {
       setExportingMedical(false);
       setExportProgress({ current: 0, total: 0 });
@@ -626,7 +631,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       } while (allInspections.length < totalCount);
 
       if (allInspections.length === 0) {
-        alert("Нет данных для экспорта");
+        setNotice("Нет данных для экспорта");
         return;
       }
 
@@ -642,7 +647,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       });
 
       if (filteredInspections.length === 0) {
-        alert("Нет записей со статусами «Допущен» или «Не допущен» за выбранный период");
+        setNotice("Нет записей со статусами «Допущен» или «Не допущен» за выбранный период");
         return;
       }
 
@@ -817,7 +822,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       XLSX.writeFile(workbook, `Mechanic_Journal_${periodPart}.xlsx`);
     } catch (error) {
       console.error("Ошибка при экспорте:", error);
-      alert("Не удалось сформировать журнал механика.");
+      setNotice("Не удалось сформировать журнал механика.");
     } finally {
       setExportingMechanic(false);
       setExportProgress({ current: 0, total: 0 });
@@ -835,6 +840,7 @@ export default function ChecksTab({}: ChecksTabProps) {
   ];
   return (
     <div className="journal" data-split={!!active}>
+      {notice && <Notice message={notice} onClose={() => setNotice("")} />}
       <div className="min-w-0">
         <div className="metrics" aria-label="Фильтр по статусу">
           {labels.map(([status, label]) => (
@@ -1173,6 +1179,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       )}
       {/* МОДАЛЬНЫЕ ОКНА */}
       <DeleteInspectionModal
+        loading={deleting}
         isOpen={deleteModalOpen}
         inspection={inspectionToDelete}
         onClose={() => {

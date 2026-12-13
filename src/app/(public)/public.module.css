@@ -328,8 +328,8 @@
 .page[data-info="true"] .panel {width:100%;max-width:none;}
 .page[data-info="true"] .themes {align-self:flex-start;margin:0;box-shadow:none;}
 .info {display:grid;grid-template-columns:1fr 1.3fr;align-items:start;gap:24px 6vw;}
-.info h1 {font-size:clamp(40px,5vw,76px);grid-row:span 3;margin:0;}
-.info p, .info address {max-width:60ch;font-size:clamp(17px,1.55vw,24px);color:var(--ink);}
+.info h1 {font-size:clamp(36px,4.5vw,68.4px);grid-row:span 3;margin:0;}
+.info p, .info address {max-width:60ch;font-size:clamp(15.3px,1.395vw,21.6px);color:var(--ink);}
 .info hr {margin:0;}
 .info .submit {width:fit-content;padding:0 28px;}
 .info .map {margin:0; border-radius:10px;}

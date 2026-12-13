@@ -15,10 +15,16 @@
   color: var(--ink);
   min-height: 100dvh;
   font:
-    500 15px/1.45 "Manrope Variable",
+    500 13.5px/1.45 "Manrope Variable",
     Arial,
     sans-serif;
   font-variant-numeric: tabular-nums;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9rem;
+  --text-lg: 1.0125rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.35rem;
+  --text-3xl: 1.6875rem;
   --color-white: var(--paper);
   --color-slate-50: var(--tint);
   --color-slate-100: var(--soft);
@@ -126,14 +132,14 @@
   justify-content: space-between;
 }
 .wordmark {
-  font-size: clamp(20px, 2vw, 32px);
+  font-size: clamp(18px, 1.8vw, 28.8px);
   font-weight: 780;
   letter-spacing: 0.23em;
   line-height: 1;
 }
 .sections {
   gap: clamp(20px, 3vw, 54px);
-  font-size: clamp(14px, 1.22vw, 19px);
+  font-size: clamp(12.6px, 1.098vw, 17.1px);
 }
 .sections button {
   padding: 12px 0;
@@ -185,7 +191,7 @@
 }
 .profile b {
   background: var(--soft);
-  font-size: 14px;
+  font-size: 13px;
 }
 .profile > div,
 .pop > div {
@@ -230,7 +236,7 @@
   margin-bottom: 12px;
 }
 .headline {
-  font-size: clamp(38px, 4.65vw, 80px);
+  font-size: clamp(34.2px, 4.185vw, 72px);
   font-weight: 800;
   letter-spacing: -0.05em;
   line-height: 1.08;
@@ -241,7 +247,7 @@
   margin: 22px 0 34px;
   gap: 12px clamp(18px, 2.4vw, 48px);
   flex-wrap: wrap;
-  font-size: clamp(14px, 1.35vw, 21px);
+  font-size: clamp(12.6px, 1.215vw, 18.9px);
   color: var(--muted);
 }
 .metrics > * {
@@ -287,7 +293,7 @@
   min-width: 0;
   border-bottom: 1.5px solid var(--ink);
   height: 46px;
-  font-size: 16px;
+  font-size: 14.4px;
 }
 .query input {
   background: none;
@@ -311,7 +317,7 @@
   background: var(--paper);
   font-weight: 650;
   max-width: 100%;
-  font-size: 15px;
+  font-size: 13.5px;
 }
 select.pill {
   max-width: min(245px, 100%);
@@ -357,7 +363,7 @@ button.entry:hover,
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: clamp(14px, 1.05vw, 18px);
+  font-size: clamp(12.6px, 0.945vw, 16.2px);
 }
 .registry tr,
 .entry {
@@ -466,7 +472,7 @@ button.entry:hover,
   overflow-wrap: anywhere;
 }
 .entry:not(.captions) {
-  font-size: clamp(14px, 1.1vw, 19px);
+  font-size: clamp(12.6px, 0.99vw, 17.1px);
 }
 .entry[aria-expanded="true"] {
   background: var(--soft);
@@ -483,17 +489,23 @@ button.entry:hover,
   border: 0;
   color: inherit;
   background: var(--paper);
-  padding: 0 24px 26px;
+  padding: 0 22px;
+  scrollbar-width: thin;
+  scroll-padding-block: 70px 130px;
+  font-size: 13.5px;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 .inspection[open] {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto auto;
+  z-index: 45;
+  width: var(--panel-width, 100%);
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
   max-width: none;
-  max-height: 100dvh;
-  width: 100%;
   border-left: 1px solid var(--line);
   align-self: start;
 }
@@ -502,31 +514,37 @@ button.entry:hover,
   top: 0;
   justify-content: space-between;
   background: inherit;
-  padding-block: 10px;
-  font-size: 20px;
+  padding-block: max(6px, env(safe-area-inset-top)) 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
   font-weight: 700;
   z-index: 1;
 }
 .inspection h2,
 .preferences h2,
 .wait h2 {
-  font-size: clamp(23px, 2vw, 34px);
+  font-size: clamp(20.7px, 1.8vw, 30.6px);
   font-weight: 780;
   letter-spacing: -0.03em;
   line-height: 1.15;
   margin: 8px 0;
 }
+.inspection h2 {
+  font-size: clamp(21px, 1.55vw, 28px);
+}
 .inspection h2 button {
   text-align: left;
 }
-.inspection section,
-.decisions {
-  margin-top: 18px;
+.inspection-body {
+  padding-block: 12px 16px;
+}
+.inspection section {
+  margin-top: 12px;
   border-top: 1px solid var(--line);
-  padding-top: 16px;
+  padding-top: 10px;
 }
 .inspection h3 {
-  font-size: 18px;
+  font-size: 16.2px;
   font-weight: 750;
   margin-bottom: 6px;
 }
@@ -540,7 +558,13 @@ button.entry:hover,
   color: var(--muted);
 }
 .decisions {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
   flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 10px 0 max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
 }
 .decisions button {
   flex: 1;
@@ -548,21 +572,53 @@ button.entry:hover,
 }
 .decisions .underline {
   flex-basis: 100%;
+  padding: 5px;
+  min-height: 38px;
   text-underline-offset: 4px;
 }
 @media (min-width: 1100px) {
-  .journal[data-split="true"] {
-    grid-template-columns: minmax(0, 1fr) minmax(410px, 38%);
-    gap: 28px;
+  /* Reserve the drawer across the whole workspace, not just the journal rows. */
+  .desk:has(.inspection[open]) {
+    --panel-width: clamp(400px, 34vw, 640px);
+    --gutter: clamp(20px, 2.2vw, 48px);
+    padding-right: var(--panel-width);
+  }
+  .desk:has(.inspection[open]) .sections {
+    gap: clamp(12px, 1.5vw, 32px);
+    font-size: clamp(13px, 1vw, 17px);
+  }
+  .desk:has(.inspection[open]) .mast-inner {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .desk:has(.inspection[open]) .mast-left .wordmark {
+    font-size: clamp(17px, 1.5vw, 26px);
+  }
+  .desk:has(.inspection[open]) .profile {
+    padding-left: 8px;
+    margin: 0;
+  }
+  .desk:has(.inspection[open]) .headline {
+    font-size: clamp(34px, 3.5vw, 62px);
+  }
+  .journal[data-split="true"] .journal-tools .query {
+    flex-basis: 100%;
+  }
+  .journal[data-split="true"] .period {
+    left: 0;
+    right: auto;
   }
   .journal[data-split="true"] .stage {
     display: none;
   }
   .journal[data-split="true"] .entry {
-    grid-template-columns: 15% 1.5fr 1fr 24% 20px;
+    grid-template-columns: 15% minmax(0, 1.5fr) minmax(0, 1fr) 24% 20px;
+  }
+  .journal[data-split="true"] .entry:not(.captions) {
+    font-size: clamp(13px, 0.95vw, 16px);
   }
   .journal[data-split="true"] .metrics {
-    font-size: 15px;
+    font-size: 13.5px;
     gap: 6px 16px;
   }
 }
@@ -574,10 +630,6 @@ button.entry:hover,
     max-width: 560px;
     height: 100dvh;
     padding-inline: var(--gutter);
-    padding-bottom: calc(20px + env(safe-area-inset-bottom));
-  }
-  .inspection::backdrop {
-    background: #0007;
   }
 }
 /* Forms and overlays */
@@ -601,7 +653,7 @@ button.entry:hover,
   gap: 14px;
   align-items: center;
   margin-bottom: 6px;
-  font-size: 16px;
+  font-size: 14.4px;
 }
 .preferences [aria-current] {
   background: var(--soft);
@@ -631,7 +683,7 @@ button.entry:hover,
 }
 .fields label,
 .preferences section p {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--muted);
 }
 .field,
@@ -646,12 +698,12 @@ button.entry:hover,
   padding: 9px 0;
   background: var(--paper);
   color: var(--ink);
-  font-size: 16px;
+  font-size: 14.4px;
   min-height: 44px;
   box-shadow: none;
 }
 .field {
-  font-size: clamp(17px, 1.4vw, 22px);
+  font-size: clamp(15.3px, 1.26vw, 19.8px);
 }
 .fields input:focus,
 .modal :is(input, select, textarea):focus {
@@ -669,66 +721,24 @@ button.entry:hover,
 .preferences footer span {
   margin-right: auto;
 }
-.desk .modal {
-  z-index: 100;
-  padding: clamp(8px, 2vw, 32px);
-  background: rgb(0 0 0/0.46);
-  backdrop-filter: none;
-  overscroll-behavior: contain;
-}
-.desk .modal > div {
-  max-width: min(100%, var(--modal-size, 920px));
-  max-height: calc(100dvh - max(24px, 4vw));
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--paper);
-  box-shadow: none;
-  overflow-wrap: anywhere;
-}
-.desk .modal > div.max-w-md {
-  --modal-size: 460px;
-}
-.desk .modal > div.max-w-lg {
-  --modal-size: 610px;
-}
-.desk .modal > div.max-w-3xl {
-  --modal-size: 780px;
-}
-.modal :is(h2, h3) {
-  font-size: clamp(18px, 1.6vw, 24px);
-  letter-spacing: -0.03em;
-  line-height: 1.25;
-}
-.modal button,
 .personal button {
   min-height: 40px;
 }
-.modal button[type="submit"],
-.modal button.text-white {
-  border-radius: 40px;
-  padding-inline: 20px;
-}
-.desk .modal :is(label, button) {
-  font-size: 14px;
-}
-.modal form > div,
-.modal form label {
-  min-width: 0;
-}
-.modal [type="checkbox"] {
-  accent-color: var(--ink);
-}
-.desk :is(.modal, .personal) :is(.shadow-sm, .shadow-lg, .shadow-xl, .shadow-md) {
+.desk .personal :is(.shadow-sm, .shadow-lg, .shadow-xl, .shadow-md) {
   box-shadow: none;
 }
-.desk .modal [class*="text-teal"],
-.desk .modal [class*="text-blue"] {
-  color: var(--ink);
-}
-html:has(.desk .modal, .inspection:modal) {
+html:has(.desk .modal[open], .inspection:modal) {
   overflow: hidden;
+}
+@media (max-width: 1023px) {
+  html:has(.account-menu) {
+    overflow: hidden;
+  }
+}
+@media (max-width: 767px) {
+  html:has(.driver-menu[data-expanded="true"]) {
+    overflow: hidden;
+  }
 }
 .wait {
   display: flex;
@@ -743,7 +753,7 @@ html:has(.desk .modal, .inspection:modal) {
 }
 .wait .wordmark {
   color: var(--ink);
-  font-size: 20px;
+  font-size: 18px;
 }
 .whole {
   min-height: 100dvh;
@@ -770,10 +780,10 @@ html:has(.desk .modal, .inspection:modal) {
 /* Personal dashboards */
 .role-title {
   font-weight: 740;
-  font-size: 18px;
+  font-size: 16.2px;
 }
 .personal .headline {
-  font-size: clamp(34px, 4.1vw, 64px);
+  font-size: clamp(30.6px, 3.69vw, 57.6px);
 }
 .daily {
   border-top: 1px solid var(--line);
@@ -783,7 +793,7 @@ html:has(.desk .modal, .inspection:modal) {
 }
 .daily .metrics {
   margin: 0;
-  font-size: 15px;
+  font-size: 13.5px;
 }
 .role-grid {
   display: grid;
@@ -806,7 +816,7 @@ html:has(.desk .modal, .inspection:modal) {
   border-bottom: 1px solid var(--line);
 }
 .personal .role-grid h3 {
-  font-size: 18px;
+  font-size: 16.2px;
   letter-spacing: -0.02em;
   text-transform: none;
   font-weight: 760;
@@ -815,7 +825,7 @@ html:has(.desk .modal, .inspection:modal) {
 .personal .grid-cols-7 button {
   max-width: 100%;
   border-radius: 100%;
-  font-size: 14px;
+  font-size: 13px;
 }
 .personal .grid-cols-7 {
   gap: 4px;
@@ -895,7 +905,7 @@ html:has(.desk .modal, .inspection:modal) {
   .registry .person {
     grid-column: 1/4;
     order: -2;
-    font-size: 17px;
+    font-size: 15.3px;
   }
   .registry td:last-child {
     grid-column: 4;
@@ -939,7 +949,7 @@ html:has(.desk .modal, .inspection:modal) {
     align-self: center;
   }
   .role-title {
-    font-size: 15px;
+    font-size: 13.5px;
   }
   .daily {
     align-items: start;
@@ -967,7 +977,7 @@ html:has(.desk .modal, .inspection:modal) {
     flex-direction: column;
     align-items: center;
     gap: 5px;
-    font-size: clamp(10px, 2.85vw, 13px);
+    font-size: clamp(10px, 2.565vw, 13px);
     border: 0;
     color: var(--muted);
     padding: 9px 0;
@@ -999,7 +1009,7 @@ html:has(.desk .modal, .inspection:modal) {
   .metrics {
     margin: 16px 0 22px;
     gap: 10px 16px;
-    font-size: 14px;
+    font-size: 13px;
   }
   .journal .metrics {
     flex-wrap: nowrap;
@@ -1040,7 +1050,7 @@ html:has(.desk .modal, .inspection:modal) {
     width: auto;
     white-space: nowrap;
     padding: 12px;
-    font-size: 14px;
+    font-size: 13px;
     gap: 6px;
   }
   .preferences [aria-current]::after {
@@ -1051,7 +1061,7 @@ html:has(.desk .modal, .inspection:modal) {
   }
   .tools .pill {
     padding-inline: 14px;
-    font-size: 14px;
+    font-size: 13px;
   }
   .pop > .period {
     right: auto;
@@ -1176,37 +1186,16 @@ html:has(.desk .modal, .inspection:modal) {
     flex: 1 1 42%;
     max-width: 100%;
     min-width: 0;
-    font-size: 16px;
+    font-size: 14.4px;
     padding-left: 9px;
   }
   .tools > button.solid {
     width: 100%;
   }
-  .desk .modal {
-    align-items: flex-end;
-    padding: 0;
-  }
-  .desk .modal > div {
-    max-height: calc(100dvh - 12px - env(safe-area-inset-top));
-    border-radius: 18px 18px 0 0;
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
-  }
-  .modal form .grid-cols-3 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .modal form .grid-cols-3 > * {
-    grid-column: 1;
-  }
-  .modal .border-t {
-    flex-wrap: wrap;
-  }
-  .modal .border-t button {
-    flex: auto;
-  }
   .pager {
     justify-content: center;
     gap: 12px 20px;
-    font-size: 14px;
+    font-size: 13px;
   }
   .pager button {
     min-width: 34px;
@@ -1229,7 +1218,7 @@ html:has(.desk .modal, .inspection:modal) {
   }
   .preferences .pill {
     padding-inline: 12px;
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 @media (max-width: 639px) {
@@ -1239,9 +1228,6 @@ html:has(.desk .modal, .inspection:modal) {
   }
   .preferences nav svg {
     display: none;
-  }
-  .desk .modal .flex:has(> button) {
-    flex-wrap: wrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1287,12 +1273,6 @@ html:has(.desk .modal, .inspection:modal) {
   }
 }
 @media (max-width: 480px) {
-  .modal form .grid-cols-2 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .modal form .grid-cols-2 > * {
-    grid-column: 1;
-  }
   .preferences nav {
     gap: 1px;
   }
@@ -1303,13 +1283,6 @@ html:has(.desk .modal, .inspection:modal) {
 }
 
 @media (max-width: 767px) {
-  .desk .modal form > div.border-t:last-child {
-    position: sticky;
-    bottom: 0;
-    background: var(--paper);
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
-    z-index: 1;
-  }
   .mast-left > button {
     min-width: 36px;
   }
@@ -1334,5 +1307,28 @@ html:has(.desk .modal, .inspection:modal) {
   .desk .profile b {
     min-width: 40px;
     min-height: 40px;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .desk :is(input:not([type="checkbox"], [type="radio"]), select, textarea),
+  .tools select.pill,
+  .desk .modal input:not([type="checkbox"], [type="radio"]) {
+    font-size: 16px;
+  }
+}
+@media (max-height: 460px) {
+  .decisions,
+  .sheet-top {
+    position: static;
+  }
+  .inspection {
+    scroll-padding: 10px;
+  }
+}
+@media (max-width: 359px) {
+  .decisions .pill {
+    padding-inline: 4px;
+    font-size: 13px;
   }
 }

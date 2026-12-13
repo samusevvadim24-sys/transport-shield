@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import { Notice } from "../Modal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthService } from "@/services/auth.service";
@@ -28,6 +29,7 @@ const parseDate = (value: any): Date | null => {
 };
 export default function DriverPage() {
   const router = useRouter();
+  const [notice, setNotice] = useState("");
   const [driver, setDriver] = useState<DriverData | null>(null);
   const [loadingDriver, setLoadingDriver] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -182,7 +184,7 @@ export default function DriverPage() {
       await DriverDashboardService.createInspection(driver.id);
     } catch (error) {
       console.error("Ошибка при отправке запроса:", error);
-      alert("Произошла ошибка при отправке запроса. Пожалуйста, попробуйте снова");
+      setNotice("Произошла ошибка при отправке запроса. Пожалуйста, попробуйте снова");
     } finally {
       setIsSubmitting(false);
     }
@@ -231,6 +233,7 @@ export default function DriverPage() {
     );
   return (
     <div className="personal">
+      {notice && <Notice message={notice} onClose={() => setNotice("")} />}
       <DriverHeader name={driver.name} onMenuOpen={() => setIsMobileMenuOpen(true)} onLogout={handleLogout} />
       <main className="frame space-y-5">
         <div>

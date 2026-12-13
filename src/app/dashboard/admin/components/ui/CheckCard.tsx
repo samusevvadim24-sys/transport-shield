@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Stethoscope, Wrench, X } from "lucide-react";
 import type { Inspection } from "@/types/database.types";
 import { Status } from "./CheckRow";
@@ -21,7 +21,7 @@ function lookup(value: string, company = false) {
 export function CheckCard({ item, close, approve, summon, reset, reject, remove }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = dialog.current!;
     const small = matchMedia("(max-width: 1099px)");
     function present() {
@@ -61,76 +61,78 @@ export function CheckCard({ item, close, approve, summon, reset, reject, remove 
           <X />
         </button>
       </div>
-      <small>{item.date}</small>
-      <h2>
-        <button className="link" onClick={() => lookup(item.driver)}>
-          {item.driver}
-        </button>
-      </h2>
-      <button className="link" onClick={() => lookup(item.customer, true)}>
-        {item.customer}
-      </button>{" "}
-      · ID {String(item.id).split("_")[0]}
-      {item.isBlacklisted && <p className="danger">Примечание</p>}
-      <p className="mt-3">
-        <Status value={item.status} />
-      </p>
-      <section>
-        <h3>Автомобиль</h3>
-        {item.car.number} · {item.car.brand}
-      </section>
-      <section>
-        <h3>Документы</h3>
-        <dl>
-          <dt>ВУ {docs.license}</dt>
-          <dd>до {docs.licenseExpires}</dd>
-          <dt>Медсправка</dt>
-          <dd>{docs.medical}</dd>
-          <dt>Техосмотр</dt>
-          <dd>{docs.inspection}</dd>
-        </dl>
-      </section>
-      {item.inspectionScope !== "mechanic" && (
+      <div className="inspection-body">
+        <small>{item.date}</small>
+        <h2>
+          <button className="link" onClick={() => lookup(item.driver)}>
+            {item.driver}
+          </button>
+        </h2>
+        <button className="link" onClick={() => lookup(item.customer, true)}>
+          {item.customer}
+        </button>{" "}
+        · ID {String(item.id).split("_")[0]}
+        {item.isBlacklisted && <p className="danger">Примечание</p>}
+        <p className="mt-3">
+          <Status value={item.status} />
+        </p>
         <section>
-          <h3>
-            <Stethoscope size={20} />
-            Медосмотр
-          </h3>
-          <Status value={item.medicStatus} />
-          <p>
-            {item.medic} · {item.medicTime}
-          </p>
-          {item.medicTime !== "—" && (
-            <dl>
-              <dt>Давление</dt>
-              <dd>
-                {item.bloodPressureSystolic != null && item.bloodPressureDiastolic != null
-                  ? `${item.bloodPressureSystolic}/${item.bloodPressureDiastolic}`
-                  : "—"}
-              </dd>
-              <dt>Алкоголь, мг/л</dt>
-              <dd>{item.alcohol ?? "—"}</dd>
-              <dt>Наркотест</dt>
-              <dd className={item.drugIntoxication ? "danger" : ""}>
-                {item.drugIntoxication ? "Положительный" : "Отрицательный"}
-              </dd>
-            </dl>
-          )}
+          <h3>Автомобиль</h3>
+          {item.car.number} · {item.car.brand}
         </section>
-      )}
-      {item.inspectionScope !== "medical" && (
         <section>
-          <h3>
-            <Wrench size={20} />
-            Техосмотр
-          </h3>
-          <Status value={item.mechanicStatus} />
-          <p>
-            {item.mechanic} · {item.mechanicTime}
-          </p>
-          {item.mechanicTime !== "—" && <p>{item.mechanicReasons?.join(", ") || "Без замечаний"}</p>}
+          <h3>Документы</h3>
+          <dl>
+            <dt>ВУ {docs.license}</dt>
+            <dd>до {docs.licenseExpires}</dd>
+            <dt>Медсправка</dt>
+            <dd>{docs.medical}</dd>
+            <dt>Техосмотр</dt>
+            <dd>{docs.inspection}</dd>
+          </dl>
         </section>
-      )}
+        {item.inspectionScope !== "mechanic" && (
+          <section>
+            <h3>
+              <Stethoscope size={20} />
+              Медосмотр
+            </h3>
+            <Status value={item.medicStatus} />
+            <p>
+              {item.medic} · {item.medicTime}
+            </p>
+            {item.medicTime !== "—" && (
+              <dl>
+                <dt>Давление</dt>
+                <dd>
+                  {item.bloodPressureSystolic != null && item.bloodPressureDiastolic != null
+                    ? `${item.bloodPressureSystolic}/${item.bloodPressureDiastolic}`
+                    : "—"}
+                </dd>
+                <dt>Алкоголь, мг/л</dt>
+                <dd>{item.alcohol ?? "—"}</dd>
+                <dt>Наркотест</dt>
+                <dd className={item.drugIntoxication ? "danger" : ""}>
+                  {item.drugIntoxication ? "Положительный" : "Отрицательный"}
+                </dd>
+              </dl>
+            )}
+          </section>
+        )}
+        {item.inspectionScope !== "medical" && (
+          <section>
+            <h3>
+              <Wrench size={20} />
+              Техосмотр
+            </h3>
+            <Status value={item.mechanicStatus} />
+            <p>
+              {item.mechanic} · {item.mechanicTime}
+            </p>
+            {item.mechanicTime !== "—" && <p>{item.mechanicReasons?.join(", ") || "Без замечаний"}</p>}
+          </section>
+        )}
+      </div>
       <fieldset className="decisions" disabled={busy}>
         {item.status === "Ожидание" ? (
           <>

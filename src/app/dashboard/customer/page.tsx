@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import { Modal } from "../Modal";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -221,14 +222,17 @@ export default function CustomerPage() {
         <span className="role-title">Кабинет заказчика</span>
       </Topbar>
       {mobileMenu && (
-        <div className="fixed inset-0 z-50 bg-slate-950/40 lg:hidden" onClick={() => setMobileMenu(false)}>
+        <div
+          className="account-menu fixed inset-0 z-50 bg-slate-950/40 lg:hidden"
+          onClick={() => setMobileMenu(false)}
+        >
           <aside
             className="flex h-full w-[300px] flex-col overflow-y-auto bg-white p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-8 flex justify-between font-bold">
+            <div className="modal-head mb-4 flex justify-between font-bold">
               Профиль заказчика
-              <button aria-label="Закрыть меню" onClick={() => setMobileMenu(false)}>
+              <button className="modal-x" aria-label="Закрыть меню" onClick={() => setMobileMenu(false)}>
                 <X size={20} />
               </button>
             </div>
@@ -271,56 +275,46 @@ export default function CustomerPage() {
         </div>
       )}
       {mobileHistory && (
-        <div className="fixed inset-0 z-[60] overflow-y-auto bg-white lg:hidden">
-          <div className="sticky top-0 z-10 flex min-h-16 items-center gap-3 border-b border-slate-200 bg-white px-4">
-            <button
-              aria-label="Закрыть историю"
-              onClick={() => setMobileHistory(false)}
-              className="rounded-xl p-2 hover:bg-slate-100"
-            >
-              <X size={20} />
-            </button>
-            <div>
-              <div className="font-bold">История прохождений</div>
-              <div className="text-xs text-slate-400">{inspectionHistory.length} прохождений</div>
+        <Modal
+          title="История прохождений"
+          closeLabel="Закрыть историю"
+          onClose={() => setMobileHistory(false)}
+          subtitle={`Всего: ${inspectionHistory.length}`}
+        >
+          {inspectionHistory.length === 0 ? (
+            <div className="rounded-3xl bg-white p-8 text-center text-sm text-slate-400 shadow-sm">
+              Прохождений пока нет
             </div>
-          </div>
-          <div className="mx-auto max-w-lg space-y-3 p-4 pb-8">
-            {inspectionHistory.length === 0 ? (
-              <div className="rounded-3xl bg-white p-8 text-center text-sm text-slate-400 shadow-sm">
-                Прохождений пока нет
-              </div>
-            ) : (
-              inspectionHistory.map((t: any) => {
-                const driver = t.driver_name || t.driver_id;
-                return (
-                  <div key={t.id} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-2xl bg-[var(--tint)] p-2.5 text-[var(--ink)]">
-                        <History size={18} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold">{getInspectionTitle(t)}</div>
-                        {driver && (
-                          <div className="mt-2 text-xs font-medium text-slate-600">Водитель: {driver}</div>
-                        )}
-                        <div className="mt-2 text-xs text-slate-400">
-                          {new Date(t.created_at).toLocaleString("ru-RU", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </div>
+          ) : (
+            inspectionHistory.map((t: any) => {
+              const driver = t.driver_name || t.driver_id;
+              return (
+                <div key={t.id} className="log-line">
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-2xl bg-[var(--tint)] p-2.5 text-[var(--ink)]">
+                      <History size={18} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold">{getInspectionTitle(t)}</div>
+                      {driver && (
+                        <div className="mt-2 text-xs font-medium text-slate-600">Водитель: {driver}</div>
+                      )}
+                      <div className="mt-2 text-xs text-slate-400">
+                        {new Date(t.created_at).toLocaleString("ru-RU", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </div>
                     </div>
                   </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+                </div>
+              );
+            })
+          )}
+        </Modal>
       )}
       <main className="frame">
         <h1 className="headline">{customerName}</h1>
