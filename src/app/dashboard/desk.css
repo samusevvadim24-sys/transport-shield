@@ -1,4 +1,4 @@
-/* АТЭУХ — shared workspace surfaces. All palette values stay below .desk. */
+/* АТЕУХ — shared workspace surfaces. All palette values stay below .desk. */
 .desk {
   --paper: #fff;
   --ink: #0b0b0d;

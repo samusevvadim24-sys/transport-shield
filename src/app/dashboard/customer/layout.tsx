@@ -1,10 +1,7 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'ТЩ | Кабинет перевозчика',
-  icons: {
-    icon: '/logo.png',
-  },
+  title: 'Кабинет заказчика',
 };
 
 export default function LoginLayout({

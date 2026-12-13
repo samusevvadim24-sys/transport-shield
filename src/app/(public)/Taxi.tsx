@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import Image from "next/image";
 import { Moon, Sun } from "lucide-react";
 import { useState } from "react";
@@ -46,7 +47,7 @@ function Vehicle({ car, lights, toggle, active, offset }: {
       aria-hidden={!active}
       style={{ transform: `translateX(${Math.sign(offset) * 86}%)` }}
     >
-      <Image src={`/images/${car}.webp`} alt={`Такси ${cars[car]} АТЭУХ`}
+      <Image src={`/images/${car}.webp`} alt={`Такси ${cars[car]} ${APP_NAME}`}
         width={800} height={600} unoptimized loading="eager" draggable={false}
         fetchPriority={active ? "high" : "low"} />
       {(["left", "right"] as const).map((side) => (

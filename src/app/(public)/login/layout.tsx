@@ -1,10 +1,7 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Драйв Контроль | Вход',
-  icons: {
-    icon: '/logo.png',
-  },
+  title: 'Вход',
 };
 
 export default function LoginLayout({

@@ -50,6 +50,9 @@ export default function LoginForm() {
         name="login"
         type="text"
         autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         value={login}
         onChange={(event) => setLogin(event.target.value)}
         placeholder="Введите логин"

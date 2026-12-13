@@ -15,7 +15,7 @@ export default function DriverSidebar({ driver, isOpen, onClose, daysLeft }: Pro
     [
       IdCard,
       "Автомобиль",
-      `${driver.car_brand || "Не указана"}${driver.car_number ? ` · ${driver.car_number}` : ""}`,
+      `${driver.car_brand || "Не указан"}${driver.car_number ? ` · ${driver.car_number}` : ""}`,
     ],
     [FileText, "Водительское удостоверение", driver.license_number || "—"],
     [Hash, "Табельный номер", driver.driver_id || "—"],

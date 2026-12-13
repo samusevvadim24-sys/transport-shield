@@ -1,14 +1,11 @@
 import './mobile.css';
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getSessionFromToken, SESSION_COOKIE } from '@/lib/auth-session';
 
 export const metadata: Metadata = {
-  title: 'ТЩ | Кабинет администратора',
-  icons: {
-    icon: '/logo.png',
-  },
+  title: 'Журнал осмотров',
 };
 
 export default async function AdminLayout({

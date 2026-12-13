@@ -1,5 +1,6 @@
 "use client";
 
+import { pageTitle } from "@/lib/brand";
 import { useState, useEffect, JSX } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardCheck, Users, Building2, MapPin, Settings } from "lucide-react";
@@ -85,15 +86,10 @@ export default function AdminDashboardPage(): JSX.Element {
       window.removeEventListener("transport-shield:inspection-point-updated", handlePointSettingsUpdated);
   }, []);
 
+  const heading = tabs.find((tab) => tab.id === activeTab)!.label;
   useEffect(() => {
-    const titles: Record<TabType, string> = {
-      checks: "Журнал осмотров",
-      drivers: "Водители",
-      customers: "Заказчики",
-      settings: "Настройки",
-    };
-    document.title = `${titles[activeTab]} — Транспортный щит`;
-  }, [activeTab]);
+    document.title = pageTitle(heading);
+  }, [heading]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -154,7 +150,7 @@ export default function AdminDashboardPage(): JSX.Element {
             {inspectionPointName && <span> · {inspectionPointName}</span>}
           </div>
         </div>
-        <h1 className="headline">{tabs.find((t) => t.id === activeTab)?.label}</h1>
+        <h1 className="headline">{heading}</h1>
         {activeTab === "checks" && <ChecksTab />}
         {activeTab === "drivers" && <DriversTab initialSearch={selectedCustomerId} />}
         {activeTab === "customers" && <CustomersTab initialSearch={customerQuery} />}

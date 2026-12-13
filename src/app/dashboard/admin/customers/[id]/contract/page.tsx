@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { pageTitle } from "@/lib/brand";
 import { useParams } from "next/navigation";
 import { Wait,Appearance } from "../../../../Desk";
 import { ArrowLeft, Printer } from "lucide-react";
@@ -41,6 +42,11 @@ export default function CustomerContractPage() {
     load().catch((e) => { setError(e instanceof Error ? e.message : "Не удалось загрузить настройки организации"); setLoading(false); });
   }, [customerId]);
 
+  const number = customer?.contract_number || customer?.id;
+  useEffect(() => {
+    document.title = pageTitle(number ? `Договор № ${number}` : "Договор");
+  }, [number]);
+
   if (loading) return <Wait full>Загрузка договора…</Wait>;
 
   const executor = {
@@ -53,7 +59,7 @@ export default function CustomerContractPage() {
     director: settings?.organization_director_name || "________________________",
   };
 
-  const contractNumber = customer?.contract_number || String(customer?.id || "_____");
+  const contractNumber = number || "_____";
   const contractDate = formatDate(customer?.contract_date);
   const customerType = (customer as any)?.type || "";
   const customerName = customer?.name || "________________________";
@@ -69,7 +75,7 @@ export default function CustomerContractPage() {
     <>
       <div className="contract-toolbar print:hidden">
         <button onClick={() => window.close()} className="toolbar-button"><ArrowLeft size={16} /> Назад</button>
-        <div className="toolbar-title">Договор №{contractNumber}</div><Appearance/>
+        <div className="toolbar-title">Договор № {contractNumber}</div><Appearance/>
         <button onClick={() => window.print()} className="toolbar-button toolbar-print"><Printer size={16} /> Печать / PDF</button>
       </div>
       {error && <div className="print:hidden p-3 text-center text-sm text-red-600">{error}</div>}

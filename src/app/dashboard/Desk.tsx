@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Moon, RotateCcw, Search, Sun, X } from "lucide-react";
 
@@ -80,7 +81,7 @@ export function Topbar({
       <div className="frame mast-inner">
         <div className="mast-left">
           {menu}
-          <span className="wordmark">АТЭУХ</span>
+          <span className="wordmark">{APP_NAME}</span>
         </div>
         {children}
         <div className="mast-right">
@@ -123,7 +124,7 @@ export function Topbar({
 export function Wait({ children, full = false }: { children: ReactNode; full?: boolean }) {
   return (
     <div className={full ? "wait whole" : "wait"} role="status">
-      <span className="wordmark">АТЭУХ</span>
+      <span className="wordmark">{APP_NAME}</span>
       <i />
       {children}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -87,7 +88,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     >
       <header className={styles.header}>
         <Link className={styles.brand} href="/login">
-          АТЭУХ
+          {APP_NAME}
         </Link>
         <nav aria-label="Главная навигация">
           {pages.map(({ href, label }, i) => (
