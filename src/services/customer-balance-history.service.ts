@@ -23,7 +23,7 @@ export async function findCustomerForHistory(name: string, number?: string | nul
 export async function fetchCustomerInspectionCharges(customerId: number) {
   // Загружаем историю одним SECURITY DEFINER RPC-запросом.
   // Это исключает проблему RLS на связанных таблицах transactions/inspections/drivers.
-  const { data, error } = await (supabase as any).rpc(
+  const { data, error } = await supabase.rpc(
     "get_customer_inspection_charges",
     { p_customer_id: customerId },
   );

@@ -20,14 +20,13 @@ export default function DriverCalendar({
   onNext,
 }: Props) {
   const iso = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-      date.getDate(),
-    ).padStart(2, "0")}`;
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(
+      2,
+      "0",
+    )}`;
 
   const sameDay = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
   const future = (date: Date) =>
     new Date(date.getFullYear(), date.getMonth(), date.getDate()) >
@@ -78,27 +77,22 @@ export default function DriverCalendar({
           isFuture
             ? "cursor-not-allowed text-slate-300 opacity-40"
             : selected
-              ? "bg-[#042433] text-white shadow-sm"
+              ? "bg-[var(--ink)] text-white shadow-sm"
               : isToday
-                ? "bg-[#042433]/10 text-[#042433]"
+                ? "bg-[var(--ink)]/10 text-[var(--ink)]"
                 : "text-slate-700 hover:bg-slate-100"
         }`}
       >
         <span>{d}</span>
         {!isFuture && countForDay > 0 && (
-          <span
-            className={`mt-0.5 h-1 w-1 rounded-full ${
-              selected ? "bg-white" : "bg-[#2F855A]"
-            }`}
-          />
+          <span className={`mt-0.5 h-1 w-1 rounded-full ${selected ? "bg-white" : "bg-[var(--green)]"}`} />
         )}
       </button>,
     );
   }
 
   const isCurrentOrFutureMonth =
-    y > today.getFullYear() ||
-    (y === today.getFullYear() && m >= today.getMonth());
+    y > today.getFullYear() || (y === today.getFullYear() && m >= today.getMonth());
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -127,10 +121,7 @@ export default function DriverCalendar({
 
       <div className="mb-2 grid grid-cols-7 text-center">
         {week.map((day) => (
-          <span
-            key={day}
-            className="text-[11px] font-medium text-slate-400"
-          >
+          <span key={day} className="text-xs font-medium text-slate-400">
             {day}
           </span>
         ))}

@@ -16,7 +16,10 @@ const pages = [
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const index = Math.max(0, pages.findIndex(({ href }) => href === pathname));
+  const index = Math.max(
+    0,
+    pages.findIndex(({ href }) => href === pathname),
+  );
   const [dark, setDark] = useState(false);
   const previous = useRef(index);
   const panel = useRef<HTMLDivElement>(null);
@@ -28,7 +31,10 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     previous.current = index;
     if (!direction || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     panel.current?.animate(
-      [{ transform: `translateX(${direction * 35}%)`, opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
+      [
+        { transform: `translateX(${direction * 35}%)`, opacity: 0 },
+        { transform: "translateX(0)", opacity: 1 },
+      ],
       { duration: 390, easing: "cubic-bezier(.22,.7,.25,1)" },
     );
   }, [index]);
@@ -41,13 +47,18 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
   return (
     <div
       className={styles.page}
+      data-info={index !== 0}
       data-dark={dark}
       onTouchStart={(event) => {
         const first = event.touches[0];
-        touch.current = event.touches.length === 1 && !(event.target instanceof HTMLInputElement)
-          ? { x: first.clientX, y: first.clientY } : null;
+        touch.current =
+          event.touches.length === 1 && !(event.target instanceof HTMLInputElement)
+            ? { x: first.clientX, y: first.clientY }
+            : null;
       }}
-      onTouchCancel={() => { touch.current = null; }}
+      onTouchCancel={() => {
+        touch.current = null;
+      }}
       onTouchEnd={(event) => {
         const start = touch.current;
         touch.current = null;
@@ -73,7 +84,9 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       }}
     >
       <header className={styles.header}>
-        <Link className={styles.brand} href="/login">АТЭУХ</Link>
+        <Link className={styles.brand} href="/login">
+          АТЭУХ
+        </Link>
         <nav aria-label="Главная навигация">
           {pages.map(({ href, label }, i) => (
             <Link key={href} href={href} aria-current={i === index ? "page" : undefined}>
@@ -83,8 +96,21 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         </nav>
       </header>
       <main className={styles.content} aria-label={pages[index].label}>
-        <div ref={panel} className={styles.panel}>{children}</div>
-        <Taxi models={pages.map(({ car }) => car)} index={index} dark={dark} onTheme={setDark} />
+        <div ref={panel} className={styles.panel}>
+          {children}
+        </div>
+        {index === 0 ? (
+          <Taxi models={[pages[0].car]} index={index} dark={dark} onTheme={setDark} />
+        ) : (
+          <div className={styles.themes} role="group" aria-label="Тема оформления">
+            <button aria-pressed={!dark} onClick={() => setDark(false)}>
+              Светлая
+            </button>
+            <button aria-pressed={dark} onClick={() => setDark(true)}>
+              Тёмная
+            </button>
+          </div>
+        )}
       </main>
     </div>
   );

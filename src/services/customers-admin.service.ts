@@ -2,13 +2,16 @@ import { supabase } from "@/lib/supabase";
 import { DatabaseCustomer } from "../types/database.types";
 
 export const CUSTOMERS_PAGE_SIZE = 10;
-interface FetchCustomersParams { currentPage: number; search?: string; }
+interface FetchCustomersParams { currentPage: number; search?: string; filter?:string; }
 function escapeForOrFilter(value: string): string { return value.replace(/[,.:()]/g, "\\$&"); }
 
-export async function fetchCustomers({ currentPage, search = "" }: FetchCustomersParams) {
+export async function fetchCustomers({ currentPage, search = "", filter }: FetchCustomersParams) {
   const from = (currentPage - 1) * CUSTOMERS_PAGE_SIZE;
   const to = from + CUSTOMERS_PAGE_SIZE - 1;
   let query = supabase.from("customers").select("*", { count: "exact" });
+  if(filter==='debt')query=query.lt('balance',0);
+  if(filter==='zero')query=query.eq('balance',0);
+  if(filter==='positive')query=query.gt('balance',0);
   if (search.trim()) {
     const cleanSearch = escapeForOrFilter(search.trim());
     query = query.or(`name.ilike.%${cleanSearch}%,unp.ilike.%${cleanSearch}%,contract_number.ilike.%${cleanSearch}%,number.ilike.%${cleanSearch}%`);

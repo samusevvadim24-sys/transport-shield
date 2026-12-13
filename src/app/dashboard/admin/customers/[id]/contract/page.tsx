@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { Wait,Appearance } from "../../../../Desk";
 import { ArrowLeft, Printer } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DatabaseCustomer } from "@/types/database.types";
@@ -40,7 +41,7 @@ export default function CustomerContractPage() {
     load().catch((e) => { setError(e instanceof Error ? e.message : "Не удалось загрузить настройки организации"); setLoading(false); });
   }, [customerId]);
 
-  if (loading) return <div className="p-10 text-center">Загрузка...</div>;
+  if (loading) return <Wait full>Загрузка договора…</Wait>;
 
   const executor = {
     name: settings?.organization_name || "________________________",
@@ -68,7 +69,7 @@ export default function CustomerContractPage() {
     <>
       <div className="contract-toolbar print:hidden">
         <button onClick={() => window.close()} className="toolbar-button"><ArrowLeft size={16} /> Назад</button>
-        <div className="toolbar-title">Договор №{contractNumber}</div>
+        <div className="toolbar-title">Договор №{contractNumber}</div><Appearance/>
         <button onClick={() => window.print()} className="toolbar-button toolbar-print"><Printer size={16} /> Печать / PDF</button>
       </div>
       {error && <div className="print:hidden p-3 text-center text-sm text-red-600">{error}</div>}
@@ -203,12 +204,15 @@ export default function CustomerContractPage() {
       </main>
 
       <style jsx global>{`
-        .contract-toolbar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #fff; border-bottom: 1px solid #ccc; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-        .toolbar-title { font-weight: bold; font-size: 16px; color: #333; }
-        .toolbar-button { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; background: #fff; font-size: 14px; }
-        .toolbar-print { background: #042433; color: white; border-color: #042433; }
-        .contract-wrapper { padding: 40px 20px; background: #f3f4f6; min-height: 100vh; }
-        .contract-document { width: 210mm; margin: 0 auto; padding: 20mm; background: white; font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.4; color: black; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .contract-toolbar { position:sticky;top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px var(--gutter);background:var(--paper);border-bottom:1px solid var(--line); z-index:10; }
+        .toolbar-title{font-weight:750;flex:1;overflow-wrap:anywhere}
+        .toolbar-button{display:flex;align-items:center;gap:6px;padding:10px 14px;border:1px solid var(--line);border-radius:99px;font-size:14px}
+        .toolbar-print{background:var(--ink);color:var(--paper)}
+        .contract-wrapper{padding:36px 0;background:var(--tint);min-height:100vh}
+        .contract-document{width:min(100%,210mm);margin:auto;padding:clamp(16px,6vw,20mm);background:var(--paper);font:13pt/1.4 'Times New Roman',Times,serif;overflow-wrap:anywhere}
+        @media screen { .contract-document :is(table,th,td){border-color:currentColor} }
+        @media screen and (max-width:760px){.contract-wrapper{padding:0}.contract-document .grid{grid-template-columns:1fr}.contract-document table{display:block;overflow-x:auto;overflow-wrap:normal}.toolbar-title{display:none}.contract-toolbar{justify-content:space-between;gap:4px;padding:10px 6px}.toolbar-button{font-size:12px;padding:10px 6px}}
+        @media print{.contract-document{background:white;color:black}.desk{color-scheme:light;background:white}}
         @media print { .contract-toolbar { display: none; } .contract-wrapper { padding: 0; background: none; } .contract-document { width: 100%; box-shadow: none; padding: 10mm; } }
       `}</style>
     </>

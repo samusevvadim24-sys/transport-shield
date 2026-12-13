@@ -51,7 +51,7 @@ export async function fetchInspectionPoints(): Promise<InspectionPoint[]> {
     .select("id,name,address,medic_surname,mechanic_surname,medical_exam_price,mechanic_exam_price")
     .order("id", { ascending: true });
   if (error) throw error;
-  return (data ?? []).map((point: any) => ({
+  return (data ?? []).map((point) => ({
     id: Number(point.id), name: point.name ?? "", address: point.address ?? "",
     medic_surname: point.medic_surname ?? "", mechanic_surname: point.mechanic_surname ?? "",
     medical_exam_price: Number(point.medical_exam_price ?? 0.9), mechanic_exam_price: Number(point.mechanic_exam_price ?? 0.9),

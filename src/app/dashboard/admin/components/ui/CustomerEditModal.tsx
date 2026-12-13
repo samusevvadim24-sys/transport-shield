@@ -72,7 +72,7 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
   if (!isOpen) return null;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    let { name, value } = e.target;
+    const { name } = e.target;let {value}=e.target;
     if (name === "number") {
       value = value.replace(/\D/g, "").slice(0, 6);
       setNumberCheck("idle");
@@ -139,8 +139,8 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
     } finally { setLoading(false); }
   };
 
-  const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition-all focus:border-[#042433] focus:ring-1 focus:ring-[#042433]";
-  const monoClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm outline-none transition-all focus:border-[#042433] focus:ring-1 focus:ring-[#042433]";
+  const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition-all focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--ink)]";
+  const monoClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm outline-none transition-all focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--ink)]";
   const dateField = (name: "contract_date" | "registration_date", label: string) => (
     <div>
       <label className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
@@ -149,11 +149,11 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={() => { if (!loading) onClose(); }}>
+    <div role="dialog" aria-modal="true" className="modal fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={() => { if (!loading) onClose(); }}>
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-base font-semibold text-slate-900">{customer ? "Редактировать заказчика" : "Новый заказчик"}</h3>
-          <button onClick={onClose} type="button" disabled={loading} className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"><X size={18} /></button>
+          <button aria-label="Закрыть" onClick={onClose} type="button" disabled={loading} className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"><X size={18} /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -163,7 +163,7 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">Номер *</label>
               <input required name="number" placeholder="100" inputMode="numeric" type="text" value={formData.number || ""} onChange={handleChange} onBlur={handleNumberBlur} className={`${monoClass} ${numberCheck === "taken" ? "border-red-400 ring-1 ring-red-200" : numberCheck === "available" ? "border-emerald-400 ring-1 ring-emerald-100" : ""}`} />
-              <div className="mt-1 min-h-[16px] text-[10px]">
+              <div className="mt-1 min-h-[16px] text-xs">
                 {numberCheck === "checking" && <span className="flex items-center gap-1 text-slate-400"><Loader2 size={11} className="animate-spin" />Проверяем номер...</span>}
                 {numberCheck === "available" && <span className="flex items-center gap-1 text-emerald-600"><CheckCircle2 size={11} />Номер свободен</span>}
                 {numberCheck === "taken" && <span className="text-red-600">Этот номер уже занят</span>}
@@ -212,7 +212,7 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
 
           <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
             <button type="button" onClick={onClose} disabled={loading} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50">Отмена</button>
-            <button type="submit" disabled={loading || numberCheck === "checking" || numberCheck === "taken"} className="cursor-pointer rounded-lg bg-[#042433] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#031d29] disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Сохранение..." : "Сохранить"}</button>
+            <button type="submit" disabled={loading || numberCheck === "checking" || numberCheck === "taken"} className="cursor-pointer rounded-lg bg-[var(--ink)] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Сохранение..." : "Сохранить"}</button>
           </div>
         </form>
       </div>

@@ -42,7 +42,7 @@ export default function DeleteCustomerModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+      role="dialog" aria-modal="true" className="modal fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
       onClick={() => {
         if (!loading) onClose();
       }}
@@ -57,7 +57,7 @@ export default function DeleteCustomerModal({
             Удаление заказчика
           </h3>
 
-          <button
+          <button aria-label="Закрыть"
             type="button"
             onClick={onClose}
             disabled={loading}
@@ -133,7 +133,7 @@ export default function DeleteCustomerModal({
               if (!loading) onConfirm();
             }}
             disabled={loading}
-            className="flex cursor-pointer items-center gap-2 rounded-lg bg-[#C53030] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#9B2C2C] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex cursor-pointer items-center gap-2 rounded-lg bg-[var(--red)] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#9B2C2C] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading && <Loader2 size={15} className="animate-spin" />}
             {loading ? "Удаление..." : "Удалить"}

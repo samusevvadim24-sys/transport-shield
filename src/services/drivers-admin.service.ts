@@ -4,14 +4,23 @@ import { AuthService } from "@/services/auth.service";
 import type { Driver, DriverFormData, CustomerOption } from "@/types/database.types";
 
 export const DRIVERS_PAGE_SIZE = 10;
-interface FetchDriversParams { currentPage: number; search?: string; }
+interface FetchDriversParams { currentPage: number; search?: string; filter?:string; company?:string; }
 function toError(error: unknown): Error { if (error instanceof Error) return error; if (typeof error === "object" && error && "message" in error) return new Error(String((error as { message: unknown }).message)); return new Error(String(error)); }
 function escapeForOrFilter(value: string): string { return value.replace(/[,.:()]/g, "\\$&"); }
 function toDateValue(value: unknown): string | null { const text = String(value ?? "").trim(); if (!text) return null; const match = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/); return match ? `${match[3]}-${match[2]}-${match[1]}` : text; }
 
-export async function fetchDrivers({ currentPage, search = "" }: FetchDriversParams) {
+export async function fetchDrivers({ currentPage, search = "", filter, company }: FetchDriversParams) {
   const from = (currentPage - 1) * DRIVERS_PAGE_SIZE; const to = from + DRIVERS_PAGE_SIZE - 1;
   let query = supabase.from("drivers").select(`*, user:users!drivers_userId_fkey (*), customer:customers (*)`, { count: "exact" });
+  if(company) query=query.eq('customer_id', Number(company));
+  if(filter==='soon'||filter==='expired') {
+    const day=(offset:number)=>{
+      const d=new Date(); d.setDate(d.getDate()+offset);
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    };
+    const start=day(0),end=day(3);
+    query=query.or(['license_expiry','medical_expiry','tech_inspection_expiry','insurance_expiry'].map(field=>filter==='expired'?`${field}.lt.${start}`:`and(${field}.gte.${start},${field}.lte.${end})`).join(','));
+  }
   if (search.trim()) {
     const cleanSearch = escapeForOrFilter(search.trim());
     const conditions = `name.ilike.%${cleanSearch}%,car_brand.ilike.%${cleanSearch}%,car_number.ilike.%${cleanSearch}%,driver_id.ilike.%${cleanSearch}%,license_number.ilike.%${cleanSearch}%`;

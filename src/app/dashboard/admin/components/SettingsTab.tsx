@@ -60,7 +60,7 @@ export default function SettingsTab() {
                   max={300}
                   value={values[key]}
                   onChange={(event) => updateValue(key, event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pr-14 text-sm text-slate-900 outline-none transition focus:border-[#042433] focus:ring-2 focus:ring-[#042433]/10"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pr-14 text-sm text-slate-900 outline-none transition focus:border-[var(--ink)] focus:ring-2 focus:ring-[var(--ink)]/10"
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">мм рт. ст.</span>
               </div>
@@ -73,7 +73,7 @@ export default function SettingsTab() {
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#042433] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#06364b]"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--ink)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[var(--ink)]"
           >
             <Save size={16} />
             {saved ? "Сохранено" : "Сохранить"}

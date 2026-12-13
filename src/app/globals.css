@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -9,8 +8,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: 'Manrope Variable', Arial, sans-serif;
+  --font-mono: ui-monospace, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -32,91 +31,4 @@ button {
 
 button:disabled {
   cursor: not-allowed;
-}
-
-/*
- * Общая мобильная оболочка модальных окон.
- * Админские модалки используют fixed + inset-0, поэтому здесь
- * централизованно исправляем проблемы с нижней мобильной навигацией,
- * высотой viewport и длинными формами.
- */
-@media (max-width: 767px) {
-  [class*="fixed"][class*="inset-0"] {
-    z-index: 200 !important;
-    align-items: flex-end !important;
-    padding: 0.5rem !important;
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
-    overscroll-behavior: contain;
-  }
-
-  [class*="fixed"][class*="inset-0"] > div {
-    width: 100% !important;
-    max-width: 100% !important;
-    max-height: calc(100dvh - 1rem - env(safe-area-inset-top)) !important;
-    overflow-y: auto !important;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  [class*="fixed"][class*="inset-0"] form { min-width: 0; }
-
-  [class*="fixed"][class*="inset-0"] [class*="border-t"] {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
-    background: #ffffff;
-  }
-
-  [class*="fixed"][class*="inset-0"] input,
-  [class*="fixed"][class*="inset-0"] select,
-  [class*="fixed"][class*="inset-0"] textarea {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  [class*="fixed"][class*="inset-0"] [class*="grid-cols-3"],
-  [class*="fixed"][class*="inset-0"] [class*="grid-cols-2"] {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-}
-
-@media (min-width: 768px) {
-  #driver-form {
-    overflow-y: visible !important;
-    overflow-x: visible !important;
-    padding-top: 0.75rem !important;
-    padding-bottom: 0.75rem !important;
-  }
-
-  #driver-form > div:first-child {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    column-gap: 0.75rem !important;
-    row-gap: 0.55rem !important;
-  }
-
-  #driver-form > div:first-child > .lg\\:col-span-2 {
-    grid-column: span 3 / span 3 !important;
-  }
-
-  #driver-form > div:first-child > div:nth-child(2) {
-    grid-column: span 2 / span 2 !important;
-  }
-
-  #driver-form > div:first-child > div:nth-child(n+6):not(.lg\\:col-span-2) {
-    min-width: 0;
-  }
-
-  #driver-form label { margin-bottom: 0.25rem !important; }
-  #driver-form input { padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
-  #driver-form p { margin-top: 0.2rem !important; }
-  #driver-form { max-width: none; }
-  #driver-form:has(+ div) { scrollbar-width: none; }
-}
-
-@supports (height: 100dvh) {
-  @media (max-width: 767px) {
-    [class*="fixed"][class*="inset-0"] > div {
-      max-height: calc(100dvh - 1rem - env(safe-area-inset-top)) !important;
-    }
-  }
 }

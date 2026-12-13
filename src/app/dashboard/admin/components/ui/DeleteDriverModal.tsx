@@ -9,14 +9,14 @@ interface DeleteDriverModalProps { isOpen: boolean; driver: Driver | null; loadi
 export default function DeleteDriverModal({ isOpen, driver, loading, errorMessage, onClose, onConfirm }: DeleteDriverModalProps) {
   if (!isOpen || !driver) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+    <div role="dialog" aria-modal="true" className="modal fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <div className="w-full max-w-md overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
         <div className="flex items-start justify-between border-b border-slate-100 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600"><AlertTriangle size={20} /></div>
             <h2 className="text-lg font-bold text-slate-900 sm:text-xl">Удаление водителя</h2>
           </div>
-          <button onClick={onClose} disabled={loading} className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"><X size={20} /></button>
+          <button aria-label="Закрыть" onClick={onClose} disabled={loading} className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"><X size={20} /></button>
         </div>
         <div className="px-4 py-5 sm:px-6">
           <p className="mb-4 text-sm leading-6 text-slate-600">Вы уверены, что хотите удалить водителя <strong className="text-slate-900">{driver.name || "Без имени"}</strong>?</p>
