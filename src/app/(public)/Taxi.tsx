@@ -3,7 +3,7 @@ import { Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import styles from "./public.module.css";
 
-const cars = { mers: "Mercedes-Benz", bmw: "BMW", audi: "Audi" };
+const cars = { mers: "Mercedes-Benz", tesla: "Tesla Model 3", audi: "Audi" };
 type Model = keyof typeof cars;
 type Side = "left" | "right";
 
