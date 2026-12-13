@@ -337,3 +337,10 @@
 @media(prefers-reduced-motion:reduce){.sign::after{transition:none}}
 
 .page[data-dark="true"] .sign::after { background:radial-gradient(ellipse, #fff19c40 0%, #ffca3566 23%, #ffb12126 45%, transparent 72%); }
+
+@media screen {
+  @supports (zoom: 0.9) {
+    .page[data-info="true"] { zoom: 0.9; min-height: calc(100svh / 0.9); }
+    .page[data-info="true"] .content { min-height: calc(100svh / 0.9 - var(--header)); }
+  }
+}

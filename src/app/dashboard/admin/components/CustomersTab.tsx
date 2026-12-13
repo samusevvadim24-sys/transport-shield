@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Edit, Trash2, History, FileText } from "lucide-react";
-import { Query, Wait, Pager } from "../../Desk";
+import { Query, ResetFilters, Wait, Pager } from "../../Desk";
 import { DatabaseCustomer } from "../../../../types/database.types";
 import {
   fetchCustomers,
@@ -50,13 +50,24 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
   const latestRequestId = useRef(0);
 
   useEffect(() => {
-    const timeoutId = setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    const next = search.trim();
+    if (next === debouncedSearch) return;
+    const timeoutId = setTimeout(
+      () => {
+        setDebouncedSearch(next);
+        setCurrentPage(1);
+      },
+      next ? SEARCH_DEBOUNCE_MS : 0,
+    );
     return () => clearTimeout(timeoutId);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
-  useEffect(() => {
+  function resetFilters() {
+    setSearch("");
+    setDebouncedSearch("");
+    setFilter("");
     setCurrentPage(1);
-  }, [debouncedSearch]);
+  }
 
   const loadData = useCallback(async () => {
     const requestId = ++latestRequestId.current;
@@ -193,6 +204,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
           <option value="zero">Нулевой</option>
           <option value="debt">Задолженность</option>
         </select>
+        <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
         <button className="pill solid" onClick={openCreate}>
           <Plus size={18} />
           Добавить заказчика

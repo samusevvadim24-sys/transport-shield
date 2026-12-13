@@ -11,7 +11,7 @@ import { CheckCard } from "../components/ui/CheckCard";
 import DeleteInspectionModal from "../components/ui/DeleteInspectionModal";
 import RejectInspectionModal from "../components/ui/RejectInspectionModal";
 import { supabase } from "@/lib/supabase";
-import { Pager, Query, Wait } from "../../Desk";
+import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
   toISO,
   fromISO,
@@ -43,15 +43,20 @@ export default function ChecksTab({}: ChecksTabProps) {
   const [opened, setOpened] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [revision, reload] = useState(0);
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(query), 240);
-    return () => clearTimeout(timer);
-  }, [query]);
   const [statusFilter, setStatusFilter] = useState<string>("Все");
 
   // Пагинация
   const [currentPage, setCurrentPage] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
+
+  useEffect(() => {
+    if (query === search) return;
+    const timer = setTimeout(() => {
+      setSearch(query);
+      setCurrentPage(1);
+    }, 240);
+    return () => clearTimeout(timer);
+  }, [query, search]);
 
   // Счетчик по каждому статусу
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({
@@ -99,6 +104,19 @@ export default function ChecksTab({}: ChecksTabProps) {
   const selectedStartDate = startDateFilter ? fromISO(startDateFilter) : null;
   const selectedEndDate = endDateFilter ? fromISO(endDateFilter) : null;
   const todayDateObj = new Date();
+
+  function resetFilters() {
+    setQuery("");
+    setSearch("");
+    setStatusFilter("Все");
+    setStartDateFilter("");
+    setEndDateFilter("");
+    setActiveQuickPeriod(null);
+    setStartPickerOpen(false);
+    setEndPickerOpen(false);
+    setOpened(null);
+    setCurrentPage(1);
+  }
 
   const handleSelectToday = () => {
     const now = new Date();
@@ -232,9 +250,6 @@ export default function ChecksTab({}: ChecksTabProps) {
   useEffect(() => {
     setOpened(null);
   }, [currentPage, search, statusFilter, startDateFilter, endDateFilter]);
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, statusFilter, startDateFilter, endDateFilter]);
 
   const handleApprove = async (docId: string) => {
     const now = new Date().toISOString();
@@ -844,7 +859,14 @@ export default function ChecksTab({}: ChecksTabProps) {
       <div className="min-w-0">
         <div className="metrics" aria-label="Фильтр по статусу">
           {labels.map(([status, label]) => (
-            <button key={status} aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>
+            <button
+              key={status}
+              aria-pressed={statusFilter === status}
+              onClick={() => {
+                setStatusFilter(status);
+                setCurrentPage(1);
+              }}
+            >
               {status !== "Все" && <i className="dot" data-value={status} />}
               {label} <b>{statusCounts[status] ?? 0}</b>
             </button>
@@ -935,6 +957,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                                 key={`${wi}-${di}`}
                                 onClick={() => {
                                   setStartDateFilter(toISO(day));
+                                  setCurrentPage(1);
                                   setActiveQuickPeriod(null);
                                   setStartPickerOpen(false);
                                 }}
@@ -1022,6 +1045,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                                 key={`${wi}-${di}`}
                                 onClick={() => {
                                   setEndDateFilter(toISO(day));
+                                  setCurrentPage(1);
                                   setActiveQuickPeriod(null);
                                   setEndPickerOpen(false);
                                 }}
@@ -1086,6 +1110,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                     onClick={() => {
                       setStartDateFilter("");
                       setEndDateFilter("");
+                      setCurrentPage(1);
                       setActiveQuickPeriod(null);
                     }}
                     className="cursor-pointer rounded-lg px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center justify-center"
@@ -1097,6 +1122,10 @@ export default function ChecksTab({}: ChecksTabProps) {
               </div>
             </div>
           </details>
+          <ResetFilters
+            active={Boolean(query || search || startDateFilter || endDateFilter || statusFilter !== "Все")}
+            reset={resetFilters}
+          />
           <details
             className="pop export"
             name="journal-choices"

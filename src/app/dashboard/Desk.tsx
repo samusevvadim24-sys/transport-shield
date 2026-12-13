@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Moon, Search, Sun, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Moon, RotateCcw, Search, Sun, X } from "lucide-react";
 
 const themeKey = "ts:appearance";
 let preference: string | null = null;
@@ -129,6 +129,22 @@ export function Wait({ children, full = false }: { children: ReactNode; full?: b
     </div>
   );
 }
+export function ResetFilters({ active, reset }: { active: boolean; reset: () => void }) {
+  return (
+    <button
+      type="button"
+      className="pill reset-filters"
+      aria-label="Сбросить фильтры"
+      title="Сбросить фильтры"
+      disabled={!active}
+      onClick={reset}
+    >
+      <RotateCcw size={17} />
+      <span>Сбросить фильтры</span>
+    </button>
+  );
+}
+
 export function Query({
   value,
   onChange,
@@ -138,18 +154,32 @@ export function Query({
   onChange: (v: string) => void;
   hint: string;
 }) {
+  const field = useRef<HTMLInputElement>(null);
   return (
     <div className="query">
       <Search size={22} />
       <input
+        ref={field}
         type="text"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && value && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            onChange("");
+          }
+        }}
         aria-label={hint}
         placeholder={hint}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
       {value && (
-        <button aria-label="Очистить поиск" onClick={() => onChange("")}>
+        <button
+          aria-label="Очистить поиск"
+          onClick={() => {
+            onChange("");
+            field.current?.focus();
+          }}
+        >
           <X size={18} />
         </button>
       )}

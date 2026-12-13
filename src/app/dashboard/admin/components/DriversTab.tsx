@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Edit, Trash2, History } from "lucide-react";
-import { Query, Wait, Pager } from "../../Desk";
+import { Query, ResetFilters, Wait, Pager } from "../../Desk";
 import type { Driver, DriverFormData, CustomerOption } from "@/types/database.types";
 import {
   createDriver,
@@ -14,6 +14,7 @@ import {
   fetchDrivers,
   updateDriver,
 } from "@/services/drivers-admin.service";
+import { Modal } from "../../Modal";
 import DriverModal from "../components/ui/DriverEditModal";
 import DeleteDriverModal from "../components/ui/DeleteDriverModal";
 import DriverHistoryModal from "../components/ui/DriverHistoryModal";
@@ -42,7 +43,7 @@ function getExpiryClass(value: string | null | undefined): string {
 }
 
 export default function DriversTab({ initialSearch = "" }: { initialSearch?: string }) {
-  const [company, setCompany] = useState("");
+  const [profile, setProfile] = useState<Driver | null>(null);
   const options = useRef<Promise<CustomerOption[]> | null>(null);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
@@ -64,12 +65,24 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
   const latestRequestId = useRef(0);
 
   useEffect(() => {
-    const timeoutId = setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    const next = search.trim();
+    if (next === debouncedSearch) return;
+    const timeoutId = setTimeout(
+      () => {
+        setDebouncedSearch(next);
+        setCurrentPage(1);
+      },
+      next ? SEARCH_DEBOUNCE_MS : 0,
+    );
     return () => clearTimeout(timeoutId);
-  }, [search]);
-  useEffect(() => {
+  }, [search, debouncedSearch]);
+
+  function resetFilters() {
+    setSearch("");
+    setDebouncedSearch("");
+    setFilter("");
     setCurrentPage(1);
-  }, [debouncedSearch]);
+  }
 
   const loadData = useCallback(async () => {
     const requestId = ++latestRequestId.current;
@@ -77,7 +90,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
     setFailed(false);
     try {
       const [{ drivers: data, totalCount }, customerOptions] = await Promise.all([
-        fetchDrivers({ currentPage, search: debouncedSearch, filter, company }),
+        fetchDrivers({ currentPage, search: debouncedSearch, filter }),
         (options.current ??= fetchDriverCustomers()),
       ]);
       if (requestId !== latestRequestId.current) return;
@@ -95,7 +108,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
     } finally {
       if (requestId === latestRequestId.current) setLoading(false);
     }
-  }, [currentPage, debouncedSearch, filter, company]);
+  }, [currentPage, debouncedSearch, filter]);
   useEffect(() => {
     loadData();
   }, [loadData]);
@@ -186,7 +199,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
     <div>
       <div className="metrics">
         <span>
-          {filter || company || debouncedSearch ? "Найдено" : "Всего"} <b>{totalRecords}</b>
+          {filter || debouncedSearch ? "Найдено" : "Всего"} <b>{totalRecords}</b>
         </span>
         <span>
           <i className="dot" data-value="Ожидание" />
@@ -198,23 +211,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
         </span>
       </div>
       <div className="tools">
-        <Query value={search} onChange={setSearch} hint="ФИО, номер или автомобиль" />
-        <select
-          className="pill"
-          aria-label="Заказчик"
-          value={company}
-          onChange={(e) => {
-            setCompany(e.target.value);
-            setCurrentPage(1);
-          }}
-        >
-          <option value="">Все заказчики</option>
-          {customers.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        <Query value={search} onChange={setSearch} hint="ФИО, заказчик, номер или авто" />
         <select
           className="pill"
           aria-label="Документы"
@@ -228,6 +225,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
           <option value="soon">Истекают</option>
           <option value="expired">Просрочены</option>
         </select>
+        <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
         <button className="pill solid" onClick={handleAddDriver}>
           <Plus size={18} />
           Добавить водителя
@@ -267,7 +265,12 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
               <tr key={d.id}>
                 <td data-label="ID">{d.driver_id || d.id}</td>
                 <td className="person">
-                  <button className="link" onClick={() => handleDriverHistory(d)}>
+                  <button
+                    className="link"
+                    aria-haspopup="dialog"
+                    title="Карточка водителя"
+                    onClick={() => setProfile(d)}
+                  >
                     {d.name || "Без имени"}
                   </button>
                   <small>{d.customer?.name || "—"}</small>
@@ -308,6 +311,64 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
         setPage={setCurrentPage}
         busy={loading}
       />
+      {profile && (
+        <Modal
+          title="Карточка водителя"
+          onClose={() => setProfile(null)}
+          dismissOutside
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfile(null);
+                  handleDriverHistory(profile);
+                }}
+              >
+                <History size={16} />
+                История осмотров
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfile(null);
+                  handleEditDriver(profile);
+                }}
+              >
+                <Edit size={16} />
+                Изменить
+              </button>
+            </>
+          }
+        >
+          <div className="driver-profile">
+            <small>№ {profile.driver_id || profile.id}</small>
+            <h3>{profile.name || "Без имени"}</h3>
+            <p>{profile.customer?.name || "Заказчик не указан"}</p>
+            {profile.is_blacklisted && <p className="danger">Чёрный список</p>}
+            <dl>
+              <dt>Автомобиль</dt>
+              <dd>{[profile.car_brand, profile.car_number].filter(Boolean).join(" · ") || "—"}</dd>
+              <dt>Вид осмотра</dt>
+              <dd>
+                {{ medical: "Медосмотр", mechanic: "Техосмотр", both: "Медосмотр и техосмотр" }[
+                  profile.inspection_scope
+                ] ?? "—"}
+              </dd>
+              <dt>Удостоверение</dt>
+              <dd>{profile.license_number || "—"}</dd>
+              <dt>ВУ до</dt>
+              <dd>{expiry(profile.license_expiry)}</dd>
+              <dt>Медсправка до</dt>
+              <dd>{expiry(profile.medical_expiry)}</dd>
+              <dt>ТО до</dt>
+              <dd>{expiry(profile.tech_inspection_expiry)}</dd>
+              <dt>А6 до</dt>
+              <dd>{expiry(profile.insurance_expiry)}</dd>
+            </dl>
+          </div>
+        </Modal>
+      )}
       <DriverModal
         isOpen={isModalOpen}
         onClose={() => {
