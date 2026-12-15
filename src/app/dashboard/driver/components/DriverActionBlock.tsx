@@ -1,8 +1,11 @@
 import { CheckCircle2, Clock, MapPin } from "lucide-react";
+import { InspectionWait } from "../../InspectionWait";
 
 interface Props {
   latestCheck: {
     overall_status?: string;
+    requested_at?: string;
+    created_at?: string;
     inspection_points?: { name?: string; address?: string } | null;
   } | null;
   inspectionAddress: string;
@@ -58,7 +61,9 @@ export default function DriverActionBlock({
       {waiting ? (
         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-700">
           <Clock size={18} className="animate-pulse shrink-0" />
-          <span>Ваш запрос обрабатывается. Пожалуйста, ожидайте.</span>
+          <span>Заявка действует 12 часов.
+            <InspectionWait since={latestCheck?.requested_at || latestCheck?.created_at} />
+          </span>
         </div>
       ) : summoned ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium leading-5 text-amber-800">

@@ -18,7 +18,7 @@ function Headlight({ car, side, on, toggle }: {
         type="button"
         className={`${styles.light} ${styles[side]}`}
         onClick={toggle}
-        aria-label={`${on ? "Выключить" : "Включить"} ${label}`}
+        aria-label={`${on ? "Выключить" : "Включить"} ${label}`} title={`${on ? "Выключить" : "Включить"} ${label}`}
         aria-pressed={on}
       />
       <span
@@ -63,14 +63,14 @@ function Vehicle({ car, lights, toggle, active, offset }: {
         type="button"
         className={styles.hazards}
         onClick={() => setHazards((value) => !value)}
-        aria-label={hazards ? "Выключить аварийную сигнализацию" : "Включить аварийную сигнализацию"}
+        aria-label={hazards ? "Выключить аварийную сигнализацию" : "Включить аварийную сигнализацию"} title={hazards ? "Выключить аварийную сигнализацию" : "Включить аварийную сигнализацию"}
         aria-pressed={hazards}
       />
       <button
         type="button"
         className={styles.sign}
         onClick={() => setCheckersLit((value) => !value)}
-        aria-label={checkersLit ? "Выключить подсветку шашечек" : "Включить подсветку шашечек"}
+        aria-label={checkersLit ? "Выключить подсветку шашечек" : "Включить подсветку шашечек"} title={checkersLit ? "Выключить подсветку шашечек" : "Включить подсветку шашечек"}
         aria-pressed={checkersLit}
       />
     </div>

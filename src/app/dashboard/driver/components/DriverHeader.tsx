@@ -14,7 +14,7 @@ export default function DriverHeader({
       logout={onLogout}
       account={name || "Водитель"}
       menu={
-        <button aria-label="Открыть меню" className="md:hidden" onClick={onMenuOpen}>
+        <button aria-label="Открыть меню" title="Открыть меню" className="md:hidden" onClick={onMenuOpen}>
           <Menu />
         </button>
       }

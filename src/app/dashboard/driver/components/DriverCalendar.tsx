@@ -101,7 +101,7 @@ export default function DriverCalendar({
           type="button"
           onClick={onPrev}
           className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-          aria-label="Предыдущий месяц"
+          aria-label="Предыдущий месяц" title="Предыдущий месяц"
         >
           <ChevronLeft size={16} />
         </button>
@@ -113,7 +113,7 @@ export default function DriverCalendar({
           disabled={isCurrentOrFutureMonth}
           onClick={onNext}
           className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-          aria-label="Следующий месяц"
+          aria-label="Следующий месяц" title="Следующий месяц"
         >
           <ChevronRight size={16} />
         </button>

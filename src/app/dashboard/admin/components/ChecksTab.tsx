@@ -923,7 +923,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                       <div className="mb-2 flex items-center justify-between">
                         <button
                           type="button"
-                          aria-label="Предыдущий месяц начала периода"
+                          aria-label="Предыдущий месяц начала периода" title="Предыдущий месяц начала периода"
                           onClick={() =>
                             setStartCursor(new Date(startCursor.getFullYear(), startCursor.getMonth() - 1, 1))
                           }
@@ -936,7 +936,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                         </span>
                         <button
                           type="button"
-                          aria-label="Следующий месяц начала периода"
+                          aria-label="Следующий месяц начала периода" title="Следующий месяц начала периода"
                           onClick={() =>
                             setStartCursor(new Date(startCursor.getFullYear(), startCursor.getMonth() + 1, 1))
                           }
@@ -1011,7 +1011,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                       <div className="mb-2 flex items-center justify-between">
                         <button
                           type="button"
-                          aria-label="Предыдущий месяц конца периода"
+                          aria-label="Предыдущий месяц конца периода" title="Предыдущий месяц конца периода"
                           onClick={() =>
                             setEndCursor(new Date(endCursor.getFullYear(), endCursor.getMonth() - 1, 1))
                           }
@@ -1024,7 +1024,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                         </span>
                         <button
                           type="button"
-                          aria-label="Следующий месяц конца периода"
+                          aria-label="Следующий месяц конца периода" title="Следующий месяц конца периода"
                           onClick={() =>
                             setEndCursor(new Date(endCursor.getFullYear(), endCursor.getMonth() + 1, 1))
                           }
@@ -1123,7 +1123,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                       setActiveQuickPeriod(null);
                     }}
                     className="cursor-pointer rounded-lg px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center justify-center"
-                    title="Сбросить даты"
+                    title="Сбросить даты" aria-label="Сбросить даты"
                   >
                     <X size={14} />
                   </button>

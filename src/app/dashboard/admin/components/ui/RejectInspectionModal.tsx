@@ -175,7 +175,7 @@ export default function RejectInspectionModal({
                 <div className="touch-keys" role="group" aria-label="Ввод показаний">
                   {["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Backspace"].map((key) => (
                     <button type="button" key={key} disabled={savingMedical} onClick={() => enterReading(key)}
-                      aria-label={key === "Backspace" ? "Стереть цифру" : key === "Clear" ? "Обнулить" : key}>
+                      aria-label={key === "Backspace" ? "Стереть цифру" : key === "Clear" ? "Обнулить" : key} title={key === "Backspace" ? "Стереть цифру" : key === "Clear" ? "Обнулить" : key}>
                       {key === "Backspace" ? "⌫" : key === "Clear" ? "Сброс" : key}
                     </button>
                   ))}

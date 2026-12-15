@@ -209,7 +209,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
           <option value="debt">Задолженность</option>
         </select>
         <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
-        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить заказчика" onClick={openCreate}>
+        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить заказчика" title="Добавить заказчика" onClick={openCreate}>
           <Plus size={18} />
           <span>Добавить <span className="action-object">заказчика</span></span>
         </button>
@@ -266,7 +266,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                       <strong className={balance < 0 ? "danger" : ""}>
                         {balance.toFixed(2)}<span className="touch-label"> BYN</span>
                       </strong>
-                      <button title="Пополнить баланс" onClick={() => openBalance(c)}>
+                      <button title="Пополнить баланс" aria-label="Пополнить баланс" onClick={() => openBalance(c)}>
                         <Plus size={17} />
                         <span className="touch-label">Пополнить</span>
                       </button>
@@ -287,15 +287,15 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                   </td>
                   <td>
                     <div className="actions">
-                      <button title="История списаний" onClick={() => showHistory(c)}>
+                      <button title="История списаний" aria-label="История списаний" onClick={() => showHistory(c)}>
                         <History />
                         <span className="touch-label">История</span>
                       </button>
-                      <button title="Изменить заказчика" onClick={() => openEdit(c)}>
+                      <button title="Изменить заказчика" aria-label="Изменить заказчика" onClick={() => openEdit(c)}>
                         <Edit />
                         <span className="touch-label">Изменить</span>
                       </button>
-                      <button title="Удалить заказчика" onClick={() => openDelete(c)}>
+                      <button title="Удалить заказчика" aria-label="Удалить заказчика" onClick={() => openDelete(c)}>
                         <Trash2 />
                         <span className="touch-label">Удалить</span>
                       </button>

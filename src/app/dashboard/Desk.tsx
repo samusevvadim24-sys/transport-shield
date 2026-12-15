@@ -55,10 +55,10 @@ export function Appearance() {
   const night = useNight();
   return (
     <div className="appearance" role="group" aria-label="Оформление">
-      <button aria-label="Светлая тема" aria-pressed={!night} onClick={() => setMode(false)}>
+      <button aria-label="Светлая тема" title="Светлая тема" aria-pressed={!night} onClick={() => setMode(false)}>
         <Sun size={18} />
       </button>
-      <button aria-label="Тёмная тема" aria-pressed={night} onClick={() => setMode(true)}>
+      <button aria-label="Тёмная тема" title="Тёмная тема" aria-pressed={night} onClick={() => setMode(true)}>
         <Moon size={18} />
       </button>
     </div>
@@ -175,7 +175,7 @@ export function Query({
       />
       {value && (
         <button
-          aria-label="Очистить поиск"
+          aria-label="Очистить поиск" title="Очистить поиск"
           onClick={() => {
             onChange("");
             field.current?.focus();
@@ -216,7 +216,7 @@ export function Pager({
       </span>
       {last > 1 && (
         <nav aria-label="Страницы">
-          <button aria-label="Назад" disabled={busy || page <= 1} onClick={() => go(page - 1)}>
+          <button aria-label="Назад" title="Назад" disabled={busy || page <= 1} onClick={() => go(page - 1)}>
             <ChevronLeft size={18} />
           </button>
           {numbers.map((n, i) => (
@@ -227,7 +227,7 @@ export function Pager({
               </button>
             </span>
           ))}
-          <button aria-label="Вперёд" disabled={busy || page >= last} onClick={() => go(page + 1)}>
+          <button aria-label="Вперёд" title="Вперёд" disabled={busy || page >= last} onClick={() => go(page + 1)}>
             <ChevronRight size={18} />
           </button>
         </nav>

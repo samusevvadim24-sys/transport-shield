@@ -59,7 +59,7 @@ export function Modal({
         <header className="modal-head">
           <h2 id={id}>{title}</h2>
           {tools}
-          <button type="button" className="modal-x" aria-label={closeLabel} disabled={busy} onClick={onClose}>
+          <button type="button" className="modal-x" aria-label={closeLabel} title={closeLabel} disabled={busy} onClick={onClose}>
             <X size={19} />
           </button>
         </header>

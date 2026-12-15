@@ -1,5 +1,6 @@
 import { Check, ChevronRight, X } from "lucide-react";
 import type { Inspection } from "@/types/database.types";
+import { InspectionWait } from "../../../InspectionWait";
 
 export function Status({ value }: { value: string }) {
   return (
@@ -32,6 +33,7 @@ export function CheckRow({ item, selected, open }: { item: Inspection; selected:
         <strong className={item.isBlacklisted ? "danger" : ""}>{item.driver}</strong>
         {item.isBlacklisted && <small className="danger">Примечание</small>}
         <small>{item.customer}</small>
+        {item.status === "Ожидание" && <InspectionWait since={item.dateISO} />}
       </span>
       <span className="plate">
         {item.car.number}

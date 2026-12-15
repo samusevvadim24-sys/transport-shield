@@ -30,11 +30,15 @@ export async function POST(request: Request) {
 
     const sb = getServerSupabase();
     const { data: current, error: readError } = await sb.from("inspections")
-      .select("inspection_scope,blood_pressure_systolic,blood_pressure_diastolic,breathalyzer_value,drug_intoxication,medical_status,mechanic_status,inspection_point_id")
+      .select("overall_status,requested_at,created_at,inspection_scope,blood_pressure_systolic,blood_pressure_diastolic,breathalyzer_value,drug_intoxication,medical_status,mechanic_status,inspection_point_id")
       .eq("id", id).maybeSingle();
     if (readError) throw readError;
     if (!current) return NextResponse.json({ error: "Не найдена запись осмотра" }, { status: 404 });
 
+    if (current.overall_status === "Просрочен" || (action === "reset" &&
+        Date.parse(current.requested_at || current.created_at) <= Date.now() - 12 * 3600000)) {
+      return NextResponse.json({ error: "Срок действия заявки истёк" }, { status: 409 });
+    }
     if (action === "delete") {
       const { error } = await sb.from("inspections").delete().eq("id", id);
       if (error) throw error;
@@ -114,6 +118,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ error:"Неизвестное действие" }, { status:400 });
   } catch (error) {
+    if (typeof error === "object" && error && "code" in error && error.code === "PT409") {
+      return NextResponse.json({ error: "Срок действия заявки истёк" }, { status: 409 });
+    }
     console.error("Ошибка операции с осмотром:", error);
     return NextResponse.json({ error:error instanceof Error ? error.message : "Не удалось выполнить операцию" }, { status:500 });
   }

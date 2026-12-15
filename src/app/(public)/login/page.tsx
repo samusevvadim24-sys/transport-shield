@@ -76,7 +76,7 @@ export default function LoginForm() {
           type="button"
           className={styles.reveal}
           onClick={() => setShowPassword((visible) => !visible)}
-          aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+          aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"} title={showPassword ? "Скрыть пароль" : "Показать пароль"}
           aria-pressed={showPassword}
           disabled={isLoading}
         >

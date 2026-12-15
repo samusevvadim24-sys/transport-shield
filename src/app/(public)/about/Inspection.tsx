@@ -94,7 +94,7 @@ export default function Inspection() {
                 alt="Mercedes-Benz сбоку с жёлтой полосой, шашечками и данными перевозчика на передней двери" />
             </div>
             {checks.map((check, i) => (
-              <button key={check.title} type="button" aria-label={check.title} aria-current={active === i ? "step" : undefined}
+              <button key={check.title} type="button" aria-label={check.title} title={check.title} aria-current={active === i ? "step" : undefined}
                 className={styles.point} style={{ left: `${sideView ? (i + 0.5) * 100 / checks.length : check.x}%`, top: sideView ? "86%" : `${check.y}%` }} onClick={() => showCheck(i)}>
                 {i + 1}
               </button>

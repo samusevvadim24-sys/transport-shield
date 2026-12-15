@@ -28,7 +28,7 @@ export default function DriverSidebar({ driver, isOpen, onClose, daysLeft }: Pro
       >
         <div className="mb-4 flex items-center justify-between md:hidden">
           <h2 className="text-lg font-bold">Информация</h2>
-          <button className="modal-x" onClick={onClose} aria-label="Закрыть меню">
+          <button className="modal-x" onClick={onClose} aria-label="Закрыть меню" title="Закрыть меню">
             <XCircle size={24} />
           </button>
         </div>

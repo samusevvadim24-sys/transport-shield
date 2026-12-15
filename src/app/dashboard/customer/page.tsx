@@ -214,7 +214,7 @@ export default function CustomerPage() {
         logout={logout}
         account={currentUser?.login || customerName}
         menu={
-          <button className="lg:hidden" aria-label="Меню заказчика" onClick={() => setMobileMenu(true)}>
+          <button className="lg:hidden" aria-label="Меню заказчика" title="Меню заказчика" onClick={() => setMobileMenu(true)}>
             <Menu />
           </button>
         }
@@ -232,7 +232,7 @@ export default function CustomerPage() {
           >
             <div className="modal-head mb-4 flex justify-between font-bold">
               Профиль заказчика
-              <button className="modal-x" aria-label="Закрыть меню" onClick={() => setMobileMenu(false)}>
+              <button className="modal-x" aria-label="Закрыть меню" title="Закрыть меню" onClick={() => setMobileMenu(false)}>
                 <X size={20} />
               </button>
             </div>

@@ -159,7 +159,7 @@ export default function DriverPage() {
     setSummonCheck(summon);
   }, [allChecks, selectedDate]);
   useEffect(() => {
-    if (!latestCheck) {
+    if (!latestCheck || latestCheck.overall_status === "Просрочен") {
       setTimeRemaining(0);
       return;
     }

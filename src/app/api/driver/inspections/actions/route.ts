@@ -31,6 +31,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ok:true});
     }
     if (action === "create") {
+      // Release the unique active slot even between scheduled expiry runs.
+      const { error: expiryError } = await sb.rpc("expire_waiting_inspections");
+      if (expiryError) throw expiryError;
       const { data: activeInspection, error: activeInspectionError } = await sb
         .from("inspections")
         .select("id,overall_status")

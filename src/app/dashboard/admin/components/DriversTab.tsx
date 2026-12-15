@@ -230,7 +230,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
           <option value="expired">Просрочены</option>
         </select>
         <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
-        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить водителя" onClick={handleAddDriver}>
+        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить водителя" title="Добавить водителя" onClick={handleAddDriver}>
           <Plus size={18} />
           <span>Добавить <span className="action-object">водителя</span></span>
         </button>
@@ -293,15 +293,15 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
                 <td data-label="А6 до">{expiry(d.insurance_expiry)}</td>
                 <td>
                   <div className="actions">
-                    <button title="История осмотров" onClick={() => handleDriverHistory(d)}>
+                    <button title="История осмотров" aria-label="История осмотров" onClick={() => handleDriverHistory(d)}>
                       <History />
                       <span className="touch-label">История</span>
                     </button>
-                    <button title="Изменить водителя" onClick={() => handleEditDriver(d)}>
+                    <button title="Изменить водителя" aria-label="Изменить водителя" onClick={() => handleEditDriver(d)}>
                       <Edit />
                       <span className="touch-label">Изменить</span>
                     </button>
-                    <button title="Удалить водителя" onClick={() => handleDeleteClick(d)}>
+                    <button title="Удалить водителя" aria-label="Удалить водителя" onClick={() => handleDeleteClick(d)}>
                       <Trash2 />
                       <span className="touch-label">Удалить</span>
                     </button>

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Stethoscope, Wrench, X } from "lucide-react";
 import type { Inspection } from "@/types/database.types";
 import { Status } from "./CheckRow";
+import { InspectionWait } from "../../../InspectionWait";
 
 type Props = {
   item: Inspection;
@@ -57,12 +58,14 @@ export function CheckCard({ item, close, approve, summon, reset, reject, remove 
     >
       <div className="sheet-top">
         Осмотр № {item.docId}
-        <button aria-label="Закрыть осмотр" onClick={close}>
+        <button aria-label="Закрыть осмотр" title="Закрыть осмотр" onClick={close}>
           <X />
         </button>
       </div>
       <div className="inspection-body">
         <small>{item.date}</small>
+        {item.status === "Ожидание" && <InspectionWait since={item.dateISO} />}
+        {item.status === "Просрочен" && <small>Срок ожидания истёк через 12 часов</small>}
         <h2>
           <button className="link" onClick={() => lookup(item.driver)}>
             {item.driver}
@@ -133,7 +136,7 @@ export function CheckCard({ item, close, approve, summon, reset, reject, remove 
           </section>
         )}
       </div>
-      <fieldset className="decisions" disabled={busy}>
+      {item.status !== "Просрочен" && <fieldset className="decisions" disabled={busy}>
         {item.status === "Ожидание" ? (
           <>
             <button className="pill solid" onClick={() => run(approve)}>
@@ -156,7 +159,7 @@ export function CheckCard({ item, close, approve, summon, reset, reject, remove 
             </button>
           </>
         )}
-      </fieldset>
+      </fieldset>}
     </dialog>
   );
 }
