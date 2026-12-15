@@ -1,5 +1,5 @@
 import { APP_NAME } from "@/lib/brand";
-import Link from "next/link";
+import LoginButton from "./LoginButton";
 import styles from "../public.module.css";
 
 export const metadata = { title: "О нас" };
@@ -14,7 +14,7 @@ export default function AboutPage() {
         и отслеживать сроки действия документов.
       </p>
       <hr />
-      <Link href="/login" className={styles.submit}>Перейти ко входу</Link>
+      <LoginButton />
     </article>
   );
 }

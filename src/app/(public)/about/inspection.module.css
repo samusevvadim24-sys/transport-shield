@@ -1,0 +1,118 @@
+.guide {
+  max-width: 1600px;
+  margin: auto;
+  position: relative;
+  font-size: clamp(16px, 1.3vw, 20px);
+  line-height: 1.65;
+}
+.loginSlot { height: 56px; }
+.loginSlot[data-docked=true] a {
+  position: fixed;
+  z-index: 3;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: max(50% - 800px, 3.889vw);
+  padding-inline: 24px;
+  height: 48px;
+  font-size: 15px;
+  box-shadow: 0 3px 14px #0002;
+}
+.jump, .end a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.jump { position: absolute; bottom: calc(100% + 10px); left: 0; }
+.intro, .end {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(44px, 6vw, 100px);
+}
+.intro { display: grid; grid-template-columns: 49% 44%; justify-content: space-between; align-items: center; }
+.guide h2, .guide h3 {
+  font-weight: 650;
+  letter-spacing: -.045em;
+  font-size: clamp(36px, 4.8vw, 78px);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.guide p { color: var(--muted); max-width: 65ch; }
+.tour { display: grid; grid-template-columns: 51% 42%; justify-content: space-between; align-items: start; }
+.stage { position: sticky; top: 0; height: 100svh; display: grid; align-content: center; justify-items: center; }
+.vehicle { width: min(100%, 95svh); position: relative; aspect-ratio: 4 / 3; }
+.view { position: absolute; inset: 0; pointer-events: none; }
+.view img { display: block; width: 100%; height: auto; }
+.view[aria-hidden=true] { opacity: 0; }
+.vehicle[data-side] .point::after { inset: -6px 0; }
+.beams, .wipers { position: absolute; pointer-events: none; }
+.beams {
+  inset: 25% -12.5% auto;
+  height: 58.333%;
+  background: url(/images/headlights/mers.webp) center / 100% 100% no-repeat;
+  opacity: 0;
+}
+.beams[data-on=true] { opacity: 1; }
+.wipers { inset: 0; stroke: #101010; stroke-width: 3; stroke-linecap: round; }
+.point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(32px, 3vw, 46px);
+  aspect-ratio: 1;
+  background: #111;
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 2px 8px #0003;
+}
+.point::after { content: ''; position: absolute; inset: -8px; border-radius: inherit; }
+.point:hover, .point[aria-current] { background: #ffbf27; color: #111; border-color: #111; }
+.progress { width: 72%; display: flex; align-items: center; gap: 16px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.progress span { flex: 1; height: 2px; background: var(--edge); }
+.progress i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+.steps section {
+  min-height: 76svh;
+  padding: 5vh 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+}
+.steps small { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .15em; }
+.steps small::before { content: ''; display: inline-block; width: 28px; height: 3px; margin: 0 12px 4px 0; background: var(--line); }
+.steps [data-active=true] small::before { background: #ffbf27; }
+.guide h3 { font-size: clamp(30px, 3.3vw, 56px); }
+.guide .example { border-left: 2px solid var(--line); padding-left: 1em; font-size: .93em; color: var(--ink); }
+.end { padding-bottom: max(6vw, calc(84px + env(safe-area-inset-bottom))); }
+.end p { margin-top: 22px; }
+.end nav { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 16px 36px; }
+.end a { border-bottom: 1px solid var(--line); }
+.end a:hover { border-color: currentColor; }
+@media (max-width: 800px) {
+  .loginSlot[data-docked=true] a { left: 50%; translate: -50% 0; white-space: nowrap; }
+  .intro, .tour { display: block; }
+  .intro h2 { margin-bottom: 20px; }
+  .stage { height: 36svh; background: var(--paper); z-index: 1; }
+  .vehicle { width: min(100%, max(250px, 40svh)); }
+  .steps section { min-height: 62svh; gap: 14px; }
+  .jump { position: static; margin-bottom: 24px; }
+}
+@media (max-height: 470px) and (max-width: 800px) {
+  .stage { position: relative; height: auto; padding-block: 18px; }
+  .vehicle { width: 280px; max-width: 94%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .view { transition: opacity .24s ease-out .2s; }
+  .view[aria-hidden=true] { transition: opacity .2s ease-in; }
+  .progress i, .beams { transition: transform .45s, opacity .4s; }
+  .point { transition: top .5s, left .5s, transform .45s, background-color .3s; }
+  .point[aria-current] { transform: translate(-50%, -50%) scale(1.14); animation: pulse 2s ease-out infinite; }
+  .wipers path { transform-box: fill-box; transform-origin: right bottom; animation: sweep 1.6s ease-in-out 2; }
+  .jump svg { animation: down 1.8s ease-in-out infinite; }
+}
+@keyframes down { 50% { transform: translateY(4px); } }
+@keyframes pulse { from { box-shadow: 0 0 0 0 #ffbf27bb; } to { box-shadow: 0 0 0 15px #ffbf2700; } }
+@keyframes sweep { 50% { transform: rotate(32deg); } }

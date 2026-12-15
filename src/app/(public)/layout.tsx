@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import "@fontsource-variable/manrope";
 import Taxi from "./Taxi";
+import Inspection from "./about/Inspection";
 import styles from "./public.module.css";
 
 const pages = [
@@ -98,11 +99,14 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           ))}
         </nav>
       </header>
-      <main className={styles.content} aria-label={pages[index].label}>
-        <div ref={panel} className={styles.panel}>
-          {children}
+      <main aria-label={pages[index].label}>
+        <div className={styles.content}>
+          <div ref={panel} className={styles.panel}>
+            {children}
+          </div>
+          <Taxi models={models} index={index} dark={dark} onTheme={setDark} />
         </div>
-        <Taxi models={models} index={index} dark={dark} onTheme={setDark} />
+        {pathname === "/about" && <Inspection />}
       </main>
     </div>
   );
