@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { getSessionFromRequest } from "@/lib/auth-session";
 import { getServerSupabase } from "@/lib/server-supabase";
+import { rpcErrorResponse } from "@/lib/api-errors";
 
 function dateValue(value: unknown): string | null {
   const text = String(value ?? "").trim();
@@ -28,77 +29,34 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     }
 
     const body = await request.json();
-    const db = getServerSupabase();
-
-    const { data: driver, error: lookupError } = await db
-      .from("drivers")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
-
-    if (lookupError) throw lookupError;
-    if (!driver) return NextResponse.json({ error: "Водитель не найден" }, { status: 404 });
-
-    const scope = body?.inspection_scope || "both";
-    if (!["medical", "mechanic", "both"].includes(scope)) {
-      return NextResponse.json({ error: "Некорректный тип осмотра водителя" }, { status: 400 });
-    }
-
-    const customerId = Number(body?.customer_id);
-    if (!Number.isInteger(customerId) || customerId <= 0) {
-      return NextResponse.json({ error: "Некорректный заказчик" }, { status: 400 });
-    }
-
-    const driverPayload = {
-      name: String(body?.name ?? "").trim(),
-      car_brand: String(body?.car_brand ?? "").trim(),
-      car_number: String(body?.car_number ?? "").trim(),
-      customer_id: customerId,
-      driver_id: String(body?.driver_id ?? "").trim() || null,
-      insurance_expiry: dateValue(body?.insurance_expiry),
-      license_expiry: dateValue(body?.license_expiry),
-      license_number: String(body?.license_number ?? "").trim() || null,
-      medical_expiry: dateValue(body?.medical_expiry),
-      tech_inspection_expiry: dateValue(body?.tech_inspection_expiry),
-      inspection_scope: scope,
-    };
-
-    const { data, error } = await db
-      .from("drivers")
-      .update(driverPayload)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) return NextResponse.json({ error: "Не удалось сохранить изменения водителя" }, { status: 500 });
-
-    const login = String(body?.login ?? body?.driver_id ?? "").trim();
     const rawPassword = String(body?.password ?? "").trim();
-    const userPayload: Record<string, string> = {};
-    if (login) userPayload.login = login;
-    if (rawPassword) userPayload.password_hash = await bcrypt.hash(rawPassword, 12);
+    const passwordHash = rawPassword ? await bcrypt.hash(rawPassword, 12) : null;
+    const login = String(body?.login ?? body?.driver_id ?? "").trim();
+    const scope = String(body?.inspection_scope ?? "").trim() || "both";
 
-    if (Object.keys(userPayload).length && driver.user_id != null) {
-      const { error: userError } = await db
-        .from("users")
-        .update(userPayload)
-        .eq("id", Number(driver.user_id));
-      if (userError) throw userError;
-    }
+    const { data, error } = await getServerSupabase().rpc("admin_update_driver", {
+      p_admin_id: session.id,
+      p_driver_id: id,
+      p_login: login,
+      p_password_hash: passwordHash,
+      p_name: String(body?.name ?? "").trim(),
+      p_car_brand: String(body?.car_brand ?? "").trim(),
+      p_car_number: String(body?.car_number ?? "").trim(),
+      p_customer_id: Number(body?.customer_id),
+      p_driver_code: String(body?.driver_id ?? "").trim() || null,
+      p_insurance_expiry: dateValue(body?.insurance_expiry),
+      p_license_expiry: dateValue(body?.license_expiry),
+      p_license_number: String(body?.license_number ?? "").trim(),
+      p_medical_expiry: dateValue(body?.medical_expiry),
+      p_tech_inspection_expiry: dateValue(body?.tech_inspection_expiry),
+      p_inspection_scope: scope,
+      p_is_blacklisted: body?.is_blacklisted === undefined ? null : Boolean(body.is_blacklisted),
+    });
 
-    // Blacklist is part of the driver record in the current schema.
-    // If the column exists, update it directly with service-role access.
-    if (body?.is_blacklisted !== undefined) {
-      const { error: blacklistError } = await db
-        .from("drivers")
-        .update({ is_blacklisted: Boolean(body.is_blacklisted) })
-        .eq("id", id);
-      if (blacklistError) {
-        // Older schemas may not have this column. The main driver update
-        // is already complete, so don't turn a successful edit into a 500.
-        console.warn("Не удалось обновить blacklist водителя:", blacklistError.message);
-      }
+    if (error) {
+      const mapped = rpcErrorResponse(error, "Не удалось обновить данные водителя");
+      if (mapped) return mapped;
+      throw error;
     }
 
     return NextResponse.json({ data });
@@ -123,19 +81,14 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
       return NextResponse.json({ error: "Некорректный ID водителя" }, { status: 400 });
     }
 
-    const db = getServerSupabase();
-    const { error } = await db.rpc("delete_driver_and_user", {
-      p_admin_id: Number(session.id),
+    const { error } = await getServerSupabase().rpc("delete_driver_record", {
+      p_admin_id: session.id,
       p_driver_id: id,
     });
 
     if (error) {
-      if (error.message === "Водитель не найден") {
-        return NextResponse.json({ error: error.message }, { status: 404 });
-      }
-      if (error.message === "Недостаточно прав для удаления водителя") {
-        return NextResponse.json({ error: error.message }, { status: 403 });
-      }
+      const mapped = rpcErrorResponse(error, "Не удалось удалить водителя");
+      if (mapped) return mapped;
       throw error;
     }
 

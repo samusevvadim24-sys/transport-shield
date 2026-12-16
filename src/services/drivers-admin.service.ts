@@ -11,7 +11,7 @@ function toDateValue(value: unknown): string | null { const text = String(value 
 
 export async function fetchDrivers({ currentPage, search = "", filter, company }: FetchDriversParams) {
   const from = (currentPage - 1) * DRIVERS_PAGE_SIZE; const to = from + DRIVERS_PAGE_SIZE - 1;
-  let query = supabase.from("drivers").select(`*, user:users!drivers_userId_fkey (*), customer:customers (*)`, { count: "exact" });
+  let query = supabase.from("drivers").select(`*, user:users!drivers_userId_fkey (id, login, role), customer:customers (*)`, { count: "exact" });
   if(company) query=query.eq('customer_id', Number(company));
   if(filter==='soon'||filter==='expired') {
     const day=(offset:number)=>{

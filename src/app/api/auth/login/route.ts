@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import {
@@ -7,6 +6,7 @@ import {
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
 } from '@/lib/auth-session';
+import { getServerSupabase } from '@/lib/server-supabase';
 
 type UserRow = {
   id: number;
@@ -26,17 +26,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Введите логин и пароль' }, { status: 400 });
     }
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !anonKey) {
-      return NextResponse.json({ error: 'Сервис авторизации не настроен' }, { status: 500 });
-    }
-
-    const supabase = createClient(url, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
-    const { data: user, error } = await supabase
+    const { data: user, error } = await getServerSupabase()
       .from('users')
       .select('id, login, password_hash, role, inspection_point_id')
       .eq('login', login)

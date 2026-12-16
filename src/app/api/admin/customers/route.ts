@@ -2,6 +2,14 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { getSessionFromRequest } from "@/lib/auth-session";
 import { getServerSupabase } from "@/lib/server-supabase";
+import { rpcErrorResponse } from "@/lib/api-errors";
+
+function dateValue(value: unknown): string | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const match = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : text;
+}
 
 export async function POST(request: Request) {
   const session = await getSessionFromRequest(request as import("next/server").NextRequest);
@@ -14,13 +22,8 @@ export async function POST(request: Request) {
     if (!number) return NextResponse.json({ error: "Номер заказчика обязателен." }, { status: 400 });
     if (!name) return NextResponse.json({ error: "Название заказчика обязательно." }, { status: 400 });
 
-    const db = getServerSupabase();
-    const { data: duplicate, error: duplicateError } = await db.from("customers").select("id").eq("number", number).maybeSingle();
-    if (duplicateError) throw duplicateError;
-    if (duplicate) return NextResponse.json({ error: `Заказчик с номером ${number} уже существует.` }, { status: 409 });
-
     const passwordHash = await bcrypt.hash(number, 12);
-    const { data, error } = await db.rpc("create_customer_with_user", {
+    const { data, error } = await getServerSupabase().rpc("create_customer_with_user", {
       p_number: number,
       p_name: name,
       p_password_hash: passwordHash,
@@ -34,12 +37,16 @@ export async function POST(request: Request) {
       p_bank_account: body?.bank_account ?? null,
       p_bank_bic: body?.bank_bic ?? null,
       p_contract_number: body?.contract_number ?? null,
-      p_contract_date: body?.contract_date ?? null,
+      p_contract_date: dateValue(body?.contract_date),
       p_registration_number: body?.registration_number ?? null,
-      p_registration_date: body?.registration_date ?? null,
+      p_registration_date: dateValue(body?.registration_date),
       p_director_name: body?.director_name ?? null,
     });
-    if (error) throw error;
+    if (error) {
+      const mapped = rpcErrorResponse(error, "Не удалось создать заказчика");
+      if (mapped) return mapped;
+      throw error;
+    }
     return NextResponse.json({ data }, { status: 201 });
   } catch (error) {
     console.error("Ошибка создания заказчика:", error);
