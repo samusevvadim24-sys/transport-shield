@@ -23,7 +23,7 @@ insert into inspections values(1,1,1,'both',null,null),(2,1,2,'both',null,null),
   (6,1,1,'mechanic',null,null),(7,1,1,'medical',null,null);
 insert into customer_balance_transactions(customer_id,amount,type,description,inspection_id)
   values(1,-0.5,'inspection','Списание за мед. осмотр',7);
-\ir ../migrations/20261215020000_bill_at_inspection_point.sql
+\ir ../archive/migrations/20261215020000_bill_at_inspection_point.sql
 
 update inspections set medical_status='Допущен',mechanic_status='Не допущен' where id in (1,2);
 update inspection_points set medical_exam_price=2.35, name='Renamed' where id=2;
