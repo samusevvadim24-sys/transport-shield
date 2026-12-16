@@ -1,6 +1,7 @@
 /* eslint-disable prefer-const */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { supabase } from "@/lib/supabase";
+import { fetchCustomerInspectionCharges } from "./customer-balance-history.service";
 
 export interface CustomerDriver {
   id: number;
@@ -25,6 +26,7 @@ export interface CustomerInspection {
 }
 
 export interface CustomerBalanceTransaction {
+  billed_point_name: string | null;
   id: number;
   customer_id: number;
   amount: number;
@@ -104,22 +106,13 @@ export const CustomerDashboardService = {
   async getBalanceTransactions(customerId: number): Promise<CustomerBalanceTransaction[]> {
     if (!customerId) return [];
 
-    // Используем тот же RPC, что и история списаний в админке.
-    // Он возвращает каждую финансовую операцию отдельно и сохраняет
-    // driver_id/driver_name даже после удаления осмотра.
-    const { data, error } = await supabase.rpc("get_customer_inspection_charges", {
-      p_customer_id: customerId,
-    });
-
-    if (error) {
-      console.error("Ошибка загрузки истории прохождений заказчика:", error.message);
-      return [];
-    }
+    const data = await fetchCustomerInspectionCharges(customerId);
 
     return (data || []).map((item: any) => ({
       id: item.id,
       customer_id: item.customer_id,
       amount: Number(item.amount || 0),
+      billed_point_name: item.billed_point_name,
       type: item.type || "",
       description: item.description || null,
       inspection_id: item.inspection_id ?? null,

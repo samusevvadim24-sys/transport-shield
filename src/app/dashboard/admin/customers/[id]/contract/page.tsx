@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { pageTitle } from "@/lib/brand";
+import { validPrices } from "@/lib/inspection-prices";
 import { useParams } from "next/navigation";
 import { Wait,Appearance } from "../../../../Desk";
 import { ArrowLeft, Printer } from "lucide-react";
@@ -24,19 +25,26 @@ export default function CustomerContractPage() {
   const params = useParams();
   const customerId = Number(params.id);
   const [customer, setCustomer] = useState<DatabaseCustomer | null>(null);
-  const [settings, setSettings] = useState<SystemSettings | null>(null);
+  const [tariffs, setTariffs] = useState<SystemSettings[]>([]);
+  const settings = tariffs[0];
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     async function load() {
       if (!customerId || Number.isNaN(customerId)) return setLoading(false);
-      const [customerResult, settingsResult] = await Promise.all([
+      const [customerResult, assignments] = await Promise.all([
         supabase.from("customers").select("*").eq("id", customerId).single(),
-        fetchSystemSettings(),
+        supabase.from("inspection_points").select("id, drivers!inner(customer_id)")
+          .eq("drivers.customer_id", customerId).order("id"),
       ]);
+      if (assignments.error) throw assignments.error;
+      const points = assignments.data.map((point) => Number(point.id));
+      const prices = points.length
+        ? await Promise.all(points.map((id) => fetchSystemSettings(id)))
+        : [await fetchSystemSettings()];
       if (customerResult.data) setCustomer(customerResult.data as DatabaseCustomer);
-      setSettings(settingsResult);
+      setTariffs(prices);
       setLoading(false);
     }
     load().catch((e) => { setError(e instanceof Error ? e.message : "Не удалось загрузить настройки организации"); setLoading(false); });
@@ -48,6 +56,10 @@ export default function CustomerContractPage() {
   }, [number]);
 
   if (loading) return <Wait full>Загрузка договора…</Wait>;
+  if (error || !customer || !settings?.inspection_point_id ||
+      tariffs.some((point) => !validPrices(point.medical_exam_price, point.mechanic_exam_price))) {
+    return <p role="alert">{error || "Для печати проверьте заказчика, назначенный пункт и оба тарифа."}</p>;
+  }
 
   const executor = {
     name: settings?.organization_name || "________________________",
@@ -78,7 +90,6 @@ export default function CustomerContractPage() {
         <div className="toolbar-title">Договор № {contractNumber}</div><Appearance/>
         <button onClick={() => window.print()} className="toolbar-button toolbar-print"><Printer size={16} /> Печать / PDF</button>
       </div>
-      {error && <div className="print:hidden p-3 text-center text-sm text-red-600">{error}</div>}
 
       <main className="contract-wrapper">
         <article className="contract-document">
@@ -192,14 +203,18 @@ export default function CustomerContractPage() {
             <div className="text-center font-bold mb-4">ПРОТОКОЛ согласования отпускной цены</div>
             <p className="text-sm mb-2"><strong>Исполнитель:</strong> {executor.name}</p>
             <p className="text-sm mb-4"><strong>Заказчик:</strong> {fullCustomerName}</p>
-            <p className="font-bold text-sm mb-2">Абонентское обслуживание:</p>
+            {tariffs.map((point) => (
+            <section key={point.inspection_point_id} className="break-inside-avoid">
+            <p className="font-bold text-sm mb-2">Пункт осмотра № {point.inspection_point_id} — {point.inspection_point_name}, {point.inspection_point_address}</p>
             <table className="w-full border-collapse border border-black text-sm mb-4">
               <thead><tr><th className="border border-black p-1">№</th><th className="border border-black p-1">Наименование товара / услуги</th><th className="border border-black p-1">Ед. изм.</th><th className="border border-black p-1">Цена</th><th className="border border-black p-1">Ставка НДС</th><th className="border border-black p-1">Всего рублей</th></tr></thead>
               <tbody>
-                <tr><td className="border border-black p-1 text-center">1</td><td className="border border-black p-1">Предрейсовое медицинское обследование водителей</td><td className="border border-black p-1 text-center">Освидетельствование</td><td className="border border-black p-1 text-right">{money(settings?.medical_exam_price)}</td><td className="border border-black p-1 text-center">Без НДС</td><td className="border border-black p-1 text-right">{money(settings?.medical_exam_price)} руб.</td></tr>
-                <tr><td className="border border-black p-1 text-center">2</td><td className="border border-black p-1">Документально-визуальный контроль готовности транспортного средства</td><td className="border border-black p-1 text-center">Осмотр</td><td className="border border-black p-1 text-right">{money(settings?.mechanic_exam_price)}</td><td className="border border-black p-1 text-center">Без НДС</td><td className="border border-black p-1 text-right">{money(settings?.mechanic_exam_price)} руб.</td></tr>
+                <tr><td className="border border-black p-1 text-center">1</td><td className="border border-black p-1">Предрейсовое медицинское обследование водителей</td><td className="border border-black p-1 text-center">Освидетельствование</td><td className="border border-black p-1 text-right">{money(point.medical_exam_price)}</td><td className="border border-black p-1 text-center">Без НДС</td><td className="border border-black p-1 text-right">{money(point.medical_exam_price)} руб.</td></tr>
+                <tr><td className="border border-black p-1 text-center">2</td><td className="border border-black p-1">Документально-визуальный контроль готовности транспортного средства</td><td className="border border-black p-1 text-center">Осмотр</td><td className="border border-black p-1 text-right">{money(point.mechanic_exam_price)}</td><td className="border border-black p-1 text-center">Без НДС</td><td className="border border-black p-1 text-right">{money(point.mechanic_exam_price)} руб.</td></tr>
               </tbody>
             </table>
+            </section>
+            ))}
             <p className="text-xs italic mb-6">Без НДС на основании абз. 4 п. 6 ст. 130 Налогового кодекса РБ.</p>
             <div className="grid grid-cols-2 gap-8 text-sm mt-4">
               <div><p className="font-bold">Исполнитель:</p><p>{executor.name}</p><p className="mt-4">Директор _______________ / (подпись)</p></div>

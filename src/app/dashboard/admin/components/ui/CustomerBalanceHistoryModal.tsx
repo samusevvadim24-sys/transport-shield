@@ -38,6 +38,8 @@ async function downloadExcel(customer: DatabaseCustomer, items: CustomerInspecti
     "Сумма списания, BYN": Number(item.amount || 0),
     "Баланс после, BYN": item.balance_after == null ? "" : Number(item.balance_after),
     Описание: item.description || "",
+    "Пункт осмотра": item.billed_point_name || "Не зафиксирован",
+    "ID пункта": item.billed_point_id ?? "",
   }));
   const XLSX = await import("xlsx");
   const worksheet = XLSX.utils.json_to_sheet(rows);
@@ -74,10 +76,7 @@ export default function CustomerBalanceHistoryModal({
     fetchCustomerInspectionCharges(customer.id)
       .then((result) => {
         if (cancelled) return;
-        if (result.error) {
-          setError(result.error.message || "Не удалось загрузить историю списаний.");
-          setItems([]);
-        } else setItems(result.data);
+        setItems(result);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -148,6 +147,7 @@ export default function CustomerBalanceHistoryModal({
                 {formatDate(item.created_at)}
               </small>
               {item.description && <small>{item.description}</small>}
+              <small>{item.billed_point_name || "Пункт не зафиксирован"}</small>
             </div>
             <div>
               <strong>−{Math.abs(Number(item.amount || 0)).toFixed(2)} BYN</strong>

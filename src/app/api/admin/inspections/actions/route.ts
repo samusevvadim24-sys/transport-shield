@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "reset") {
-      const { error } = await sb.from("inspections").update({ overall_status:"Ожидание", medical_status:"Ожидание", mechanic_status:"Ожидание", medical_date:null, mechanic_date:null, completed_at:null, breathalyzer_value:null, blood_pressure_systolic:null, blood_pressure_diastolic:null, drug_intoxication:false, mechanic_issues:[], medical_examiner_id:null, mechanic_examiner_id:null, medical_examiner_name:null, mechanic_examiner_name:null, inspection_point_id:null, summon:false, summon_acknowledged:false }).eq("id", id);
+      const { error } = await sb.from("inspections").update({ overall_status:"Ожидание", medical_status:"Ожидание", mechanic_status:"Ожидание", medical_date:null, mechanic_date:null, completed_at:null, breathalyzer_value:null, blood_pressure_systolic:null, blood_pressure_diastolic:null, drug_intoxication:false, mechanic_issues:[], medical_examiner_id:null, mechanic_examiner_id:null, medical_examiner_name:null, mechanic_examiner_name:null, summon:false, summon_acknowledged:false }).eq("id", id);
       if (error) throw error;
       return NextResponse.json({ ok: true });
     }
@@ -62,12 +62,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    const pointId = current.inspection_point_id ?? session.inspection_point_id;
+    if (!pointId) return NextResponse.json({ error: "Не назначен пункт осмотра" }, { status: 400 });
+    const { data: point, error: pointError } = await sb.from("inspection_points")
+      .select("medic_surname,mechanic_surname").eq("id", pointId).maybeSingle();
+    if (pointError) throw pointError;
+    if (!point) return NextResponse.json({ error: "Пункт осмотра не найден" }, { status: 404 });
     if (action === "medical") {
-      const pointId = session.inspection_point_id ?? null;
-      if (!pointId) return NextResponse.json({ error: "У администратора не назначен пункт осмотра" }, { status: 400 });
-      const { data: point, error: pointError } = await sb.from("inspection_points").select("medic_surname").eq("id", pointId).maybeSingle();
-      if (pointError) throw pointError;
-      if (!point) return NextResponse.json({ error: "Пункт осмотра не найден" }, { status: 404 });
       const ex = await examiner(sb, point.medic_surname);
 
       if (current.inspection_scope === "mechanic") {
@@ -80,14 +81,11 @@ export async function POST(request: Request) {
       const diastolic = body?.diastolic == null ? null : Number(body.diastolic);
       const drug = body?.drugIntoxication === true;
       const ok = alcohol === 0 && !drug && BP_OK(systolic, diastolic);
-      const { error } = await sb.from("inspections").update({ medical_status:ok?"Допущен":"Не допущен", medical_date:body?.now || new Date().toISOString(), breathalyzer_value:alcohol, blood_pressure_systolic:systolic, blood_pressure_diastolic:diastolic, drug_intoxication:drug, medical_examiner_id:ex.id, medical_examiner_name:ex.name }).eq("id", id);
+      const { error } = await sb.from("inspections").update({ inspection_point_id:pointId, medical_status:ok?"Допущен":"Не допущен", medical_date:body?.now || new Date().toISOString(), breathalyzer_value:alcohol, blood_pressure_systolic:systolic, blood_pressure_diastolic:diastolic, drug_intoxication:drug, medical_examiner_id:ex.id, medical_examiner_name:ex.name }).eq("id", id);
       if (error) throw error;
       return NextResponse.json({ ok: true });
     }
 
-    const pointId = session.inspection_point_id ?? null;
-    if (!pointId) return NextResponse.json({ error: "У администратора не назначен пункт осмотра" }, { status: 400 });
-    const point = (await sb.from("inspection_points").select("medic_surname,mechanic_surname").eq("id", pointId).maybeSingle()).data;
     const med = await examiner(sb, point?.medic_surname);
     const mech = await examiner(sb, point?.mechanic_surname);
     const now = body?.now || new Date().toISOString();
@@ -118,6 +116,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ error:"Неизвестное действие" }, { status:400 });
   } catch (error) {
+    if (typeof error === "object" && error && "code" in error && error.code === "PT422") {
+      return NextResponse.json({ error: "Проверьте пункт осмотра и тариф услуги" }, { status: 422 });
+    }
     if (typeof error === "object" && error && "code" in error && error.code === "PT409") {
       return NextResponse.json({ error: "Срок действия заявки истёк" }, { status: 409 });
     }

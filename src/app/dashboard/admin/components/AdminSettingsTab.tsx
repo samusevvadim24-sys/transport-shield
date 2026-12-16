@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { Building2, LockKeyhole, MapPin } from "lucide-react";
 import {
-  fetchAdminInspectionPointId,
   fetchSystemSettings,
   updateInspectionPointSettings,
   updateAdminPassword,
@@ -12,6 +11,7 @@ import {
 } from "../../../../services/settings.service";
 
 import { Wait } from "../../Desk";
+import { priceError, validPrices } from "@/lib/inspection-prices";
 const EMPTY: SystemSettings = {
   id: 1,
   inspection_point_id: null,
@@ -19,8 +19,8 @@ const EMPTY: SystemSettings = {
   inspection_point_address: "",
   medic_surname: "",
   mechanic_surname: "",
-  medical_exam_price: 0.9,
-  mechanic_exam_price: 0.9,
+  medical_exam_price: 0,
+  mechanic_exam_price: 0,
   organization_name: "",
   organization_address: "",
   organization_bank_account: "",
@@ -60,11 +60,10 @@ export default function AdminSettingsTab() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchAdminInspectionPointId(), fetchSystemSettings()])
-      .then(([adminPoint, settings]) => {
+    fetchSystemSettings()
+      .then((settings) => {
         if (!active) return;
-        const resolved = adminPoint ?? settings.inspection_point_id ?? null;
-        setPointId(resolved);
+        setPointId(settings.inspection_point_id);
         setV(settings);
         setSaved(settings);
       })
@@ -84,6 +83,10 @@ export default function AdminSettingsTab() {
   const save = async () => {
     if (!pointId) {
       setMsg("Для этого аккаунта администратора не назначен пункт осмотра");
+      return;
+    }
+    if (!validPrices(v.medical_exam_price, v.mechanic_exam_price)) {
+      setMsg(priceError);
       return;
     }
     setSaving(true);
@@ -231,7 +234,7 @@ export default function AdminSettingsTab() {
                   className={inputClass}
                   type="number"
                   inputMode="decimal"
-                  min="0"
+                  min="0.01"
                   step="0.01"
                   value={v.medical_exam_price}
                   onChange={(e) => set("medical_exam_price", Number(e.target.value))}
@@ -242,7 +245,7 @@ export default function AdminSettingsTab() {
                   className={inputClass}
                   type="number"
                   inputMode="decimal"
-                  min="0"
+                  min="0.01"
                   step="0.01"
                   value={v.mechanic_exam_price}
                   onChange={(e) => set("mechanic_exam_price", Number(e.target.value))}

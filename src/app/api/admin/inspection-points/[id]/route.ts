@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { priceError, validPrices } from "@/lib/inspection-prices";
 import { getSessionFromRequest } from "@/lib/auth-session";
 import { getServerSupabase } from "@/lib/server-supabase";
 import type { NextRequest } from "next/server";
@@ -11,13 +12,16 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     const id = Number((await context.params).id);
     if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Некорректный пункт осмотра" }, { status: 400 });
     const body = await request.json();
+    if (!validPrices(body?.medical_exam_price, body?.mechanic_exam_price)) {
+      return NextResponse.json({ error: priceError }, { status: 400 });
+    }
     const payload = {
       ...(body?.name?.trim() ? { name: body.name.trim() } : {}),
       address: String(body?.address ?? "").trim(),
       medic_surname: String(body?.medic_surname ?? "").trim(),
       mechanic_surname: String(body?.mechanic_surname ?? "").trim(),
-      medical_exam_price: Math.max(0, Number(body?.medical_exam_price) || 0),
-      mechanic_exam_price: Math.max(0, Number(body?.mechanic_exam_price) || 0),
+      medical_exam_price: body.medical_exam_price,
+      mechanic_exam_price: body.mechanic_exam_price,
       updated_at: new Date().toISOString(),
     };
     const { data, error } = await getServerSupabase().from("inspection_points").update(payload).eq("id", id).select("id,name,address,medic_surname,mechanic_surname,medical_exam_price,mechanic_exam_price").maybeSingle();

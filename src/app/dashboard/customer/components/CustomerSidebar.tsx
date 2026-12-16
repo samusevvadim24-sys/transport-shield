@@ -31,7 +31,10 @@ export default function CustomerSidebar({ viewDate, today, monthLabel, selectedD
   const isCurrentMonth = viewDate.getFullYear() === today.getFullYear() && viewDate.getMonth() === today.getMonth();
   const inspectionHistory = transactions
     .map(transaction => ({ transaction, title: getInspectionTitle(transaction) }))
-    .filter((item): item is { transaction: CustomerBalanceTransaction; title: string } => Boolean(item.title));
+    .filter((item): item is { transaction: CustomerBalanceTransaction; title: string } => Boolean(item.title))
+    .map(({ transaction, title }) => ({ transaction,
+      title: `${title} · ${Math.abs(transaction.amount).toFixed(2)} BYN · ${transaction.billed_point_name || "Пункт не зафиксирован"}`,
+    }));
 
   return (
     <div className="min-w-0 w-full">

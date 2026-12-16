@@ -27,8 +27,8 @@ const EMPTY: SystemSettings = {
   inspection_point_address: "",
   medic_surname: "",
   mechanic_surname: "",
-  medical_exam_price: 0.9,
-  mechanic_exam_price: 0.9,
+  medical_exam_price: 0,
+  mechanic_exam_price: 0,
   organization_name: "",
   organization_address: "",
   organization_bank_account: "",
@@ -54,7 +54,7 @@ export async function fetchInspectionPoints(): Promise<InspectionPoint[]> {
   return (data ?? []).map((point) => ({
     id: Number(point.id), name: point.name ?? "", address: point.address ?? "",
     medic_surname: point.medic_surname ?? "", mechanic_surname: point.mechanic_surname ?? "",
-    medical_exam_price: Number(point.medical_exam_price ?? 0.9), mechanic_exam_price: Number(point.mechanic_exam_price ?? 0.9),
+    medical_exam_price: Number(point.medical_exam_price), mechanic_exam_price: Number(point.mechanic_exam_price),
   }));
 }
 
@@ -86,12 +86,12 @@ export async function fetchSystemSettings(pointId?: number | null): Promise<Syst
   ]);
   if (orgError) throw orgError;
   if (pointError) throw pointError;
-  if (!point) return { ...EMPTY, inspection_point_id: resolved };
+  if (!point) throw new Error("Пункт осмотра не найден");
   return {
     id: Number(org?.id ?? 1), inspection_point_id: Number(point.id), inspection_point_name: point.name ?? "",
     inspection_point_address: point.address ?? "", medic_surname: point.medic_surname ?? "",
-    mechanic_surname: point.mechanic_surname ?? "", medical_exam_price: Number(point.medical_exam_price ?? 0.9),
-    mechanic_exam_price: Number(point.mechanic_exam_price ?? 0.9), organization_name: org?.organization_name ?? "",
+    mechanic_surname: point.mechanic_surname ?? "", medical_exam_price: Number(point.medical_exam_price),
+    mechanic_exam_price: Number(point.mechanic_exam_price), organization_name: org?.organization_name ?? "",
     organization_address: org?.organization_address ?? "", organization_bank_account: org?.organization_bank_account ?? "",
     organization_unp: org?.organization_unp ?? "", organization_phone: org?.organization_phone ?? "",
     organization_email: org?.organization_email ?? "", organization_director_name: org?.director_name ?? "",

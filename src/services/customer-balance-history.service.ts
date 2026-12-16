@@ -2,6 +2,9 @@ import { supabase } from "@/lib/supabase";
 import { DatabaseCustomer, DatabaseCustomerBalanceTransaction } from "../types/database.types";
 
 export type CustomerInspectionCharge = DatabaseCustomerBalanceTransaction & {
+  billed_point_id: number | null;
+  billed_point_name: string | null;
+  billed_component: "medical" | "mechanic" | null;
   driver_name: string | null;
   car_brand: string | null;
   car_number: string | null;
@@ -21,20 +24,8 @@ export async function findCustomerForHistory(name: string, number?: string | nul
 }
 
 export async function fetchCustomerInspectionCharges(customerId: number) {
-  // Загружаем историю одним SECURITY DEFINER RPC-запросом.
-  // Это исключает проблему RLS на связанных таблицах transactions/inspections/drivers.
-  const { data, error } = await supabase.rpc(
-    "get_customer_inspection_charges",
-    { p_customer_id: customerId },
-  );
-
-  if (error) {
-    console.error("Ошибка загрузки списаний заказчика:", error);
-    return { data: [] as CustomerInspectionCharge[], error };
-  }
-
-  return {
-    data: (data || []) as CustomerInspectionCharge[],
-    error: null,
-  };
+  const response = await fetch(`/api/inspection-charges?customerId=${customerId}`);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || "Не удалось загрузить списания");
+  return body as CustomerInspectionCharge[];
 }

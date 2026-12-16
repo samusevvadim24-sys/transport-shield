@@ -91,7 +91,6 @@ export default function CustomerPage() {
           );
           setBalance(Number(c.balance || 0));
           setDrivers(await CustomerDashboardService.getDrivers({ ...user, customer_id: id }));
-          setTransactions(await CustomerDashboardService.getBalanceTransactions(id));
         }
       } catch (e) {
         console.error(e);
@@ -296,6 +295,7 @@ export default function CustomerPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="font-bold">{getInspectionTitle(t)}</div>
+                      <div>{Math.abs(t.amount).toFixed(2)} BYN · {t.billed_point_name || "Пункт не зафиксирован"}</div>
                       {driver && (
                         <div className="mt-2 text-xs font-medium text-slate-600">Водитель: {driver}</div>
                       )}
