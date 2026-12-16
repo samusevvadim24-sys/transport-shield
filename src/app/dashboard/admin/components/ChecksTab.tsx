@@ -9,8 +9,8 @@ import { Download, X, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from
 import { Inspection } from "../../../../types/database.types";
 import { CheckRow } from "../components/ui/CheckRow";
 import { CheckCard } from "../components/ui/CheckCard";
-import DeleteInspectionModal from "../components/ui/DeleteInspectionModal";
-import RejectInspectionModal from "../components/ui/RejectInspectionModal";
+import InspectionResultModal from "../components/ui/InspectionResultModal";
+import AnnulInspectionModal from "../components/ui/AnnulInspectionModal";
 import { supabase } from "@/lib/supabase";
 import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
@@ -26,10 +26,7 @@ import {
   PAGE_SIZE,
   fetchInspectionsData,
   fetchStatusCounts,
-  updateInspectionApprove,
-  updateInspectionReject,
-  updateInspectionReset,
-  deleteInspectionRecord,
+  repeatInspection,
   updateInspectionSummon,
 } from "../../../../services/customer-tab.service";
 
@@ -66,6 +63,7 @@ export default function ChecksTab({}: ChecksTabProps) {
     "Не допущен": 0,
     Ожидание: 0,
     Явиться: 0,
+    Аннулирован: 0,
   });
 
   const [startDateFilter, setStartDateFilter] = useState<string>("");
@@ -175,28 +173,8 @@ export default function ChecksTab({}: ChecksTabProps) {
   const [exportingMedical, setExportingMedical] = useState(false);
   const [exportProgress, setExportProgress] = useState({ current: 0, total: 0 });
 
-  const [deleting, setDeleting] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [inspectionToDelete, setInspectionToDelete] = useState<Inspection | null>(null);
-
-  const [rejectModalOpen, setRejectModalOpen] = useState(false);
-  const [inspectionToReject, setInspectionToReject] = useState<Inspection | null>(null);
-
-  const [rawAlcoholDigits, setRawAlcoholDigits] = useState<string>("000");
-
-  const [rejectReasons, setRejectReasons] = useState<{
-    firstAidKit: boolean;
-    extinguisher: boolean;
-    baldTires: boolean;
-    bodyDamage: boolean;
-    lightsFault: boolean;
-  }>({
-    firstAidKit: false,
-    extinguisher: false,
-    baldTires: false,
-    bodyDamage: false,
-    lightsFault: false,
-  });
+  const [resultModal, setResultModal] = useState<{ mode: "complete" | "correct"; inspection: Inspection } | null>(null);
+  const [annulTarget, setAnnulTarget] = useState<Inspection | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -252,133 +230,59 @@ export default function ChecksTab({}: ChecksTabProps) {
     setOpened(null);
   }, [currentPage, search, statusFilter, startDateFilter, endDateFilter]);
 
-  const handleApprove = async (docId: string) => {
-    const now = new Date().toISOString();
+  const handleSummon = async (item: Inspection) => {
     try {
-      const { error } = await updateInspectionApprove(docId, now);
-      if (!error) reload((n) => n + 1);
-      if (error) {
-        setNotice(`Не удалось обновить статус: ${error.message}`);
-      }
-    } catch (err) {
-      console.error("Ошибка:", err);
-    }
-  };
-
-  const handleSummon = async (docId: string) => {
-    const now = new Date().toISOString();
-    try {
-      const { error } = await updateInspectionSummon(docId, now);
-      if (!error) reload((n) => n + 1);
-      if (error) {
-        setNotice(`Не удалось установить статус «Явиться»: ${error.message}`);
-      }
-    } catch (err) {
-      console.error("Ошибка:", err);
-    }
-  };
-
-  const openRejectModal = (item: Inspection) => {
-    setInspectionToReject(item);
-    setRawAlcoholDigits("000");
-    setRejectReasons({
-      firstAidKit: false,
-      extinguisher: false,
-      baldTires: false,
-      bodyDamage: false,
-      lightsFault: false,
-    });
-    setRejectModalOpen(true);
-  };
-
-  // The on-screen keypad and physical keyboard share one fixed-point value.
-  const enterReading = (key: string) => {
-    if (/^\d$/.test(key)) setRawAlcoholDigits((prev) => (prev + key).slice(-3));
-    if (key === "Backspace") setRawAlcoholDigits((prev) => "0" + prev.slice(0, -1));
-    if (key === "Clear") setRawAlcoholDigits("000");
-  };
-
-  const getFormattedAlcoholNumber = (): number => {
-    const padded = rawAlcoholDigits.padStart(3, "0").slice(-3);
-    const parsed = parseInt(padded, 10);
-    return parsed / 100;
-  };
-
-  const handleRejectExecute = async () => {
-    if (!inspectionToReject) return;
-
-    const now = new Date().toISOString();
-    const alcoholVal = getFormattedAlcoholNumber();
-
-    const issuesList: string[] = [];
-    if (rejectReasons.firstAidKit) issuesList.push("Отсутствие аптечки");
-    if (rejectReasons.extinguisher) issuesList.push("Отсутствие огнетушителя");
-    if (rejectReasons.baldTires) issuesList.push("Лысая резина");
-    if (rejectReasons.bodyDamage) issuesList.push("Повреждение кузова или салона");
-    if (rejectReasons.lightsFault) issuesList.push("Неисправность световых приборов");
-
-    const medStatus = alcoholVal === 0 ? "Допущен" : "Не допущен";
-    const mechStatus = issuesList.length === 0 ? "Допущен" : "Не допущен";
-    const overallStatus = medStatus === "Допущен" && mechStatus === "Допущен" ? "Допущен" : "Не допущен";
-
-    try {
-      const { error } = await updateInspectionReject(
-        inspectionToReject.docId,
-        now,
-        alcoholVal,
-        issuesList,
-        medStatus,
-        mechStatus,
-        overallStatus,
-      );
-
-      if (!error) reload((n) => n + 1);
-      if (error) {
-        setNotice(`Не удалось обновить статус: ${error.message}`);
-      }
-    } catch (err) {
-      console.error("Ошибка:", err);
-    } finally {
-      setRejectModalOpen(false);
-      setInspectionToReject(null);
-    }
-  };
-
-  const handleResetStatus = async (docId: string) => {
-    try {
-      const { error } = await updateInspectionReset(docId);
-      if (!error) reload((n) => n + 1);
-      if (error) {
-        setNotice(`Не удалось сбросить статус: ${error.message}`);
-      }
-    } catch (err) {
-      console.error("Ошибка:", err);
-    }
-  };
-
-  const confirmDelete = (check: Inspection) => {
-    setInspectionToDelete(check);
-    setDeleteModalOpen(true);
-  };
-
-  const handleDeleteExecute = async () => {
-    if (!inspectionToDelete || deleting) return;
-    setDeleting(true);
-
-    try {
-      const { error } = await deleteInspectionRecord(inspectionToDelete.docId);
-      if (!error) reload((n) => n + 1);
-      if (error) {
-        setNotice(`Не удалось удалить запись: ${error.message}`);
+      const { error, code } = await updateInspectionSummon(item.docId, item.version ?? 1);
+      if (!error) {
+        setNotice("Водитель вызван на пункт осмотра");
+        reload((n) => n + 1);
         return;
       }
+      setNotice(`Не удалось установить статус «Явиться»: ${error.message}`);
+      if (code === "PT409") reload((n) => n + 1);
     } catch (err) {
       console.error("Ошибка:", err);
-    } finally {
-      setDeleting(false);
-      setDeleteModalOpen(false);
-      setInspectionToDelete(null);
     }
+  };
+
+  const handleRepeat = async (item: Inspection) => {
+    try {
+      const { data, error, code } = await repeatInspection(item.docId);
+      if (error) {
+        setNotice(`Не удалось создать повторный осмотр: ${error.message}`);
+        if (code === "PT409") reload((n) => n + 1);
+        return;
+      }
+      const newId = (data as { id?: number } | null)?.id;
+      setNotice(newId ? `Создана повторная заявка на осмотр № ${newId}` : "Создана повторная заявка на осмотр");
+      reload((n) => n + 1);
+    } catch (err) {
+      console.error("Ошибка:", err);
+    }
+  };
+
+  const handleResultSaved = (message: string) => {
+    setResultModal(null);
+    setNotice(message);
+    reload((n) => n + 1);
+  };
+
+  const handleResultConflict = (message: string) => {
+    setResultModal(null);
+    setNotice(message);
+    reload((n) => n + 1);
+  };
+
+  const handleAnnulDone = (message: string) => {
+    setAnnulTarget(null);
+    setNotice(message);
+    reload((n) => n + 1);
+  };
+
+  const handleAnnulConflict = (message: string) => {
+    setAnnulTarget(null);
+    setNotice(message);
+    reload((n) => n + 1);
   };
 
   // Экспорт «Журнал медика»
@@ -843,6 +747,7 @@ export default function ChecksTab({}: ChecksTabProps) {
     ["Ожидание", "Ожидают"],
     ["Явиться", "Явиться"],
     ["Не допущен", "Не допущены"],
+    ["Аннулирован", "Аннулированы"],
   ];
   return (
     <div className="journal" data-split={!!active}>
@@ -1202,41 +1107,32 @@ export default function ChecksTab({}: ChecksTabProps) {
           key={active.docId}
           item={active}
           close={() => setOpened(null)}
-          approve={() => handleApprove(active.docId)}
-          summon={() => handleSummon(active.docId)}
-          reset={() => handleResetStatus(active.docId)}
-          reject={() => {
-            setOpened(null);
-            openRejectModal(active);
-          }}
-          remove={() => {
-            setOpened(null);
-            confirmDelete(active);
-          }}
+          onComplete={() => setResultModal({ mode: "complete", inspection: active })}
+          onCorrect={() => setResultModal({ mode: "correct", inspection: active })}
+          onSummon={() => handleSummon(active)}
+          onRepeat={() => handleRepeat(active)}
+          onAnnul={() => setAnnulTarget(active)}
         />
       )}
       {/* МОДАЛЬНЫЕ ОКНА */}
-      <DeleteInspectionModal
-        loading={deleting}
-        isOpen={deleteModalOpen}
-        inspection={inspectionToDelete}
-        onClose={() => {
-          setDeleteModalOpen(false);
-          setInspectionToDelete(null);
-        }}
-        onExecute={handleDeleteExecute}
-      />
-
-      {rejectModalOpen && (
-        <RejectInspectionModal
-          isOpen={rejectModalOpen}
-          inspection={inspectionToReject}
-          rejectReasons={rejectReasons}
-          onClose={() => setRejectModalOpen(false)}
-          enterReading={enterReading}
-          getFormattedAlcoholNumber={getFormattedAlcoholNumber}
-          setRejectReasons={setRejectReasons}
-          onExecute={handleRejectExecute}
+      {resultModal && (
+        <InspectionResultModal
+          key={`${resultModal.mode}-${resultModal.inspection.docId}-${resultModal.inspection.version ?? 0}`}
+          isOpen
+          inspection={resultModal.inspection}
+          mode={resultModal.mode}
+          onClose={() => setResultModal(null)}
+          onSaved={handleResultSaved}
+          onConflict={handleResultConflict}
+        />
+      )}
+      {annulTarget && (
+        <AnnulInspectionModal
+          key={`annul-${annulTarget.docId}-${annulTarget.version ?? 0}`}
+          inspection={annulTarget}
+          onClose={() => setAnnulTarget(null)}
+          onDone={handleAnnulDone}
+          onConflict={handleAnnulConflict}
         />
       )}
     </div>
