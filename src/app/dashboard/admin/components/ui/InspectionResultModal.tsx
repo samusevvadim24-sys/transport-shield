@@ -36,19 +36,22 @@ export default function InspectionResultModal({
   onConflict,
 }: InspectionResultModalProps) {
   const initialIssues = inspection?.mechanicReasons ?? [];
-  const [systolic, setSystolic] = useState(() =>
-    inspection?.bloodPressureSystolic != null ? String(inspection.bloodPressureSystolic) : "",
-  );
-  const [diastolic, setDiastolic] = useState(() =>
-    inspection?.bloodPressureDiastolic != null ? String(inspection.bloodPressureDiastolic) : "",
-  );
-  const [alcoholDigits, setAlcoholDigits] = useState(() => {
-    if (inspection?.alcohol == null) return "";
-    return String(Math.round(Number(inspection.alcohol) * 100));
+  const [systolic, setSystolic] = useState(() => {
+    if (inspection?.bloodPressureSystolic != null) return String(inspection.bloodPressureSystolic);
+    return mode === "complete" ? "120" : "";
   });
-  const [drug, setDrug] = useState<boolean | null>(() =>
-    typeof inspection?.drugIntoxication === "boolean" ? inspection.drugIntoxication : null,
-  );
+  const [diastolic, setDiastolic] = useState(() => {
+    if (inspection?.bloodPressureDiastolic != null) return String(inspection.bloodPressureDiastolic);
+    return mode === "complete" ? "80" : "";
+  });
+  const [alcoholDigits, setAlcoholDigits] = useState(() => {
+    if (inspection?.alcohol != null) return String(Math.round(Number(inspection.alcohol) * 100));
+    return mode === "complete" ? "0" : "";
+  });
+  const [drug, setDrug] = useState<boolean | null>(() => {
+    if (typeof inspection?.drugIntoxication === "boolean") return inspection.drugIntoxication;
+    return mode === "complete" ? false : null;
+  });
   const [reasons, setReasons] = useState<DefectState>(() => ({
     firstAidKit: initialIssues.includes("Отсутствие аптечки"),
     extinguisher: initialIssues.includes("Отсутствие огнетушителя"),
