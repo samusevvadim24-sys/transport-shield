@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,7 +7,9 @@ import { Download } from "lucide-react";
 
 import { DatabaseCustomer } from "../../../../../types/database.types";
 import {
+  CustomerDeposit,
   CustomerInspectionCharge,
+  fetchCustomerDeposits,
   fetchCustomerInspectionCharges,
 } from "../../../../../services/customer-balance-history.service";
 
@@ -15,6 +18,10 @@ interface CustomerBalanceHistoryModalProps {
   customer: DatabaseCustomer | null;
   onClose: () => void;
 }
+
+type HistoryTab = "charges" | "deposits";
+
+const PAGE_SIZE = 20;
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
   day: "2-digit",
@@ -28,7 +35,11 @@ function formatDate(value: string) {
   return dateFormatter.format(new Date(value));
 }
 
-async function downloadExcel(customer: DatabaseCustomer, items: CustomerInspectionCharge[]) {
+function safeFileName(customer: DatabaseCustomer) {
+  return (customer.name || "заказчик").replace(/[\\/:*?"<>|]/g, "_").trim();
+}
+
+async function downloadChargesExcel(customer: DatabaseCustomer, items: CustomerInspectionCharge[]) {
   const rows = items.map((item) => ({
     Дата: formatDate(item.created_at),
     Водитель: item.driver_name || "",
@@ -55,8 +66,22 @@ async function downloadExcel(customer: DatabaseCustomer, items: CustomerInspecti
   ];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, "История списаний");
-  const safeName = (customer.name || "заказчик").replace(/[\\/:*?"<>|]/g, "_").trim();
-  XLSX.writeFile(workbook, `История списаний - ${safeName}.xlsx`);
+  XLSX.writeFile(workbook, `История списаний - ${safeFileName(customer)}.xlsx`);
+}
+
+async function downloadDepositsExcel(customer: DatabaseCustomer, items: CustomerDeposit[]) {
+  const rows = items.map((item) => ({
+    Дата: formatDate(item.created_at),
+    "Сумма пополнения, BYN": Number(item.amount || 0),
+    "Баланс после, BYN": item.balance_after == null ? "" : Number(item.balance_after),
+    Описание: item.description || "",
+  }));
+  const XLSX = await import("xlsx");
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  worksheet["!cols"] = [{ wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 32 }];
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "История пополнений");
+  XLSX.writeFile(workbook, `История пополнений - ${safeFileName(customer)}.xlsx`);
 }
 
 export default function CustomerBalanceHistoryModal({
@@ -64,40 +89,85 @@ export default function CustomerBalanceHistoryModal({
   customer,
   onClose,
 }: CustomerBalanceHistoryModalProps) {
-  const [limit, setLimit] = useState(20);
-  const [items, setItems] = useState<CustomerInspectionCharge[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<HistoryTab>("charges");
+  const [chargesLimit, setChargesLimit] = useState(PAGE_SIZE);
+  const [depositsLimit, setDepositsLimit] = useState(PAGE_SIZE);
+  const [charges, setCharges] = useState<CustomerInspectionCharge[]>([]);
+  const [deposits, setDeposits] = useState<CustomerDeposit[]>([]);
+  const [chargesLoading, setChargesLoading] = useState(true);
+  const [depositsLoading, setDepositsLoading] = useState(true);
+  const [chargesError, setChargesError] = useState<string | null>(null);
+  const [depositsError, setDepositsError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !customer) return;
     let cancelled = false;
 
+    setTab("charges");
+    setChargesLimit(PAGE_SIZE);
+    setDepositsLimit(PAGE_SIZE);
+    setCharges([]);
+    setDeposits([]);
+    setChargesLoading(true);
+    setDepositsLoading(true);
+    setChargesError(null);
+    setDepositsError(null);
+
     fetchCustomerInspectionCharges(customer.id)
       .then((result) => {
-        if (cancelled) return;
-        setItems(result);
+        if (!cancelled) setCharges(result);
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err?.message || "Не удалось загрузить историю списаний.");
-          setItems([]);
+          setChargesError(err?.message || "Не удалось загрузить историю списаний.");
+          setCharges([]);
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setChargesLoading(false);
       });
+
+    fetchCustomerDeposits(customer.id)
+      .then((result) => {
+        if (!cancelled) setDeposits(result);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDepositsError(err?.message || "Не удалось загрузить историю пополнений.");
+          setDeposits([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDepositsLoading(false);
+      });
+
     return () => {
       cancelled = true;
     };
   }, [isOpen, customer]);
 
   if (!isOpen || !customer) return null;
-  const total = items.reduce((sum, item) => sum + Math.abs(Number(item.amount || 0)), 0);
+
+  const isCharges = tab === "charges";
+  const chargesTotal = charges.reduce((sum, item) => sum + Math.abs(Number(item.amount || 0)), 0);
+  const depositsTotal = deposits.reduce((sum, item) => sum + Math.abs(Number(item.amount || 0)), 0);
+  const activeLoading = isCharges ? chargesLoading : depositsLoading;
+  const activeError = isCharges ? chargesError : depositsError;
+  const activeCount = isCharges ? charges.length : deposits.length;
+  const canExport = !activeLoading && !activeError && activeCount > 0;
+
+  const exportExcel = () => {
+    if (!canExport) return;
+    if (isCharges) {
+      void downloadChargesExcel(customer, charges);
+    } else {
+      void downloadDepositsExcel(customer, deposits);
+    }
+  };
 
   return (
     <Modal
-      title="История списаний"
+      title={isCharges ? "История списаний" : "История пополнений"}
       subtitle={
         <>
           {customer.name}
@@ -109,8 +179,8 @@ export default function CustomerBalanceHistoryModal({
       tools={
         <button
           className="modal-tool"
-          onClick={() => downloadExcel(customer, items)}
-          disabled={loading || !items.length}
+          onClick={exportExcel}
+          disabled={!canExport}
           title="Скачать историю в Excel"
         >
           <Download size={15} />
@@ -118,48 +188,133 @@ export default function CustomerBalanceHistoryModal({
         </button>
       }
     >
-      <div className="counts">
-        <span>
-          Прохождений <b>{items.length}</b>
-        </span>
-        <span>
-          Списано <b>{total.toFixed(2)} BYN</b>
-        </span>
-      </div>
-      {loading ? (
-        <p className="wait" role="status">
-          Загрузка истории…
-        </p>
-      ) : error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : !items.length ? (
-        <p className="wait">Списаний за прохождение осмотров пока нет.</p>
-      ) : (
-        items.slice(0, limit).map((item) => (
-          <article className="ledger" key={item.id}>
-            <div>
-              <strong>{item.driver_name || "Водитель без имени"}</strong>
-              <small>{[item.car_brand, item.car_number].filter(Boolean).join(" · ")}</small>
-              <small>
-                {item.inspection_id && `Осмотр №${item.inspection_id} · `}
-                {formatDate(item.created_at)}
-              </small>
-              {item.description && <small>{item.description}</small>}
-              <small>{item.billed_point_name || "Пункт не зафиксирован"}</small>
-            </div>
-            <div>
-              <strong>−{Math.abs(Number(item.amount || 0)).toFixed(2)} BYN</strong>
-              {item.balance_after != null && <small>Баланс: {Number(item.balance_after).toFixed(2)} BYN</small>}
-            </div>
-          </article>
-        ))
-      )}
-      {!loading && !error && limit < items.length && (
-        <button className="modal-tool more-records" onClick={() => setLimit((n) => n + 20)}>
-          Показать ещё · {items.length - limit}
+      <div className="history-tabs" role="tablist" aria-label="История операций">
+        <button
+          type="button"
+          role="tab"
+          id="customer-history-charges-tab"
+          aria-selected={isCharges}
+          aria-controls="customer-history-charges-panel"
+          onClick={() => setTab("charges")}
+        >
+          Списания
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="customer-history-deposits-tab"
+          aria-selected={!isCharges}
+          aria-controls="customer-history-deposits-panel"
+          onClick={() => setTab("deposits")}
+        >
+          Пополнения
+        </button>
+      </div>
+
+      {isCharges ? (
+        <div
+          role="tabpanel"
+          id="customer-history-charges-panel"
+          aria-labelledby="customer-history-charges-tab"
+        >
+          <div className="counts">
+            <span>
+              Прохождений <b>{charges.length}</b>
+            </span>
+            <span>
+              Списано <b>{chargesTotal.toFixed(2)} BYN</b>
+            </span>
+          </div>
+          {chargesLoading ? (
+            <p className="wait" role="status">
+              Загрузка истории…
+            </p>
+          ) : chargesError ? (
+            <p className="form-error" role="alert">
+              {chargesError}
+            </p>
+          ) : !charges.length ? (
+            <p className="wait">Списаний за прохождение осмотров пока нет.</p>
+          ) : (
+            charges.slice(0, chargesLimit).map((item) => (
+              <article className="ledger" key={item.id}>
+                <div>
+                  <strong>{item.driver_name || "Водитель без имени"}</strong>
+                  <small>{[item.car_brand, item.car_number].filter(Boolean).join(" · ")}</small>
+                  <small>
+                    {item.inspection_id && `Осмотр №${item.inspection_id} · `}
+                    {formatDate(item.created_at)}
+                  </small>
+                  {item.description && <small>{item.description}</small>}
+                  <small>{item.billed_point_name || "Пункт не зафиксирован"}</small>
+                </div>
+                <div>
+                  <strong>−{Math.abs(Number(item.amount || 0)).toFixed(2)} BYN</strong>
+                  {item.balance_after != null && (
+                    <small>Баланс: {Number(item.balance_after).toFixed(2)} BYN</small>
+                  )}
+                </div>
+              </article>
+            ))
+          )}
+          {!chargesLoading && !chargesError && chargesLimit < charges.length && (
+            <button
+              className="modal-tool more-records"
+              onClick={() => setChargesLimit((n) => n + PAGE_SIZE)}
+            >
+              Показать ещё · {charges.length - chargesLimit}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="customer-history-deposits-panel"
+          aria-labelledby="customer-history-deposits-tab"
+        >
+          <div className="counts">
+            <span>
+              Пополнений <b>{deposits.length}</b>
+            </span>
+            <span>
+              Пополнено <b>{depositsTotal.toFixed(2)} BYN</b>
+            </span>
+          </div>
+          {depositsLoading ? (
+            <p className="wait" role="status">
+              Загрузка истории…
+            </p>
+          ) : depositsError ? (
+            <p className="form-error" role="alert">
+              {depositsError}
+            </p>
+          ) : !deposits.length ? (
+            <p className="wait">Пополнений баланса пока нет.</p>
+          ) : (
+            deposits.slice(0, depositsLimit).map((item) => (
+              <article className="ledger" key={item.id}>
+                <div>
+                  <strong>{item.description || "Пополнение баланса"}</strong>
+                  <small>{formatDate(item.created_at)}</small>
+                </div>
+                <div>
+                  <strong>+{Math.abs(Number(item.amount || 0)).toFixed(2)} BYN</strong>
+                  {item.balance_after != null && (
+                    <small>Баланс: {Number(item.balance_after).toFixed(2)} BYN</small>
+                  )}
+                </div>
+              </article>
+            ))
+          )}
+          {!depositsLoading && !depositsError && depositsLimit < deposits.length && (
+            <button
+              className="modal-tool more-records"
+              onClick={() => setDepositsLimit((n) => n + PAGE_SIZE)}
+            >
+              Показать ещё · {deposits.length - depositsLimit}
+            </button>
+          )}
+        </div>
       )}
     </Modal>
   );

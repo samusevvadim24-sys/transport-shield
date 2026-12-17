@@ -190,7 +190,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
         <span>
           {filter || debouncedSearch ? "Найдено" : "Компаний"} <b>{totalRecords}</b>
         </span>
-        <span>Нажмите на название, чтобы открыть историю списаний</span>
+        <span>Нажмите на название, чтобы открыть историю списаний и пополнений</span>
       </div>
       <div className="tools">
         <Query hint="Название, номер, договор или УНП" value={search} onChange={setSearch} />
@@ -240,7 +240,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
               return (
                 <tr key={c.id}>
                   <td className="person">
-                    <button className="link" aria-haspopup="dialog" title="История списаний" onClick={() => showHistory(c)}>
+                    <button className="link" aria-haspopup="dialog" title="История списаний и пополнений" onClick={() => showHistory(c)}>
                       {c.type} {c.name}
                     </button>
                     <small>
@@ -287,7 +287,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                   </td>
                   <td>
                     <div className="actions">
-                      <button title="История списаний" aria-label="История списаний" onClick={() => showHistory(c)}>
+                      <button title="История списаний и пополнений" aria-label="История списаний и пополнений" onClick={() => showHistory(c)}>
                         <History />
                         <span className="touch-label">История</span>
                       </button>

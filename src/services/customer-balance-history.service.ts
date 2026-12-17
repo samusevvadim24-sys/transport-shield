@@ -10,6 +10,8 @@ export type CustomerInspectionCharge = DatabaseCustomerBalanceTransaction & {
   car_number: string | null;
 };
 
+export type CustomerDeposit = DatabaseCustomerBalanceTransaction;
+
 export async function findCustomerForHistory(name: string, number?: string | null) {
   let query = supabase.from("customers").select("*").eq("name", name).limit(1);
   if (number) query = query.eq("number", number);
@@ -28,4 +30,11 @@ export async function fetchCustomerInspectionCharges(customerId: number) {
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || "Не удалось загрузить списания");
   return body as CustomerInspectionCharge[];
+}
+
+export async function fetchCustomerDeposits(customerId: number) {
+  const response = await fetch(`/api/customer-deposits?customerId=${customerId}`);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || "Не удалось загрузить пополнения");
+  return body as CustomerDeposit[];
 }
