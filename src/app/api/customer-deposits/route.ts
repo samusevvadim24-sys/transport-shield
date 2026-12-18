@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Некорректный заказчик" }, { status: 400 });
   }
   const forbidden = () => NextResponse.json({ error: "Недостаточно прав" }, { status: 403 });
-  if (!session || !["admin", "customer"].includes(session.role)) return forbidden();
+  if (!session || !["admin", "customer", "medic", "mechanic"].includes(session.role)) return forbidden();
   const db = getServerSupabase();
   if (session.role === "customer") {
     const { data } = await db.from("customers").select("user_id,number").eq("id", customerId).maybeSingle();

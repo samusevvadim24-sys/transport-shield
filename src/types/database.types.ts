@@ -1,7 +1,9 @@
-export type UserRole = 'admin' | 'customer' | 'driver';
+export type UserRole = 'admin' | 'customer' | 'driver' | 'medic' | 'mechanic';
+export type EmployeeRole = 'medic' | 'mechanic';
 export type InspectionScope = 'medical' | 'mechanic' | 'both';
 
 export interface User { id:number; login:string; role:UserRole; inspection_point_id?:number|null; }
+export interface Employee { id:number; login:string; role:EmployeeRole; inspection_point_id:number|null; }
 export interface UserSession { id:number; login:string; role:UserRole; inspection_point_id?:number|null; }
 export interface CustomerOption { id:number; name:string; number?:string|null; }
 export interface InspectionPoint { id:number; name:string; address:string; medic_surname:string; mechanic_surname:string; medical_exam_price:number; mechanic_exam_price:number; }

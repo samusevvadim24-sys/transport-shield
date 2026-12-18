@@ -7,11 +7,13 @@ import { InspectionWait } from "../../../InspectionWait";
 type Props = {
   item: Inspection;
   close: () => void;
-  onComplete: () => void;
-  onCorrect: () => void;
-  onSummon: () => Promise<void>;
-  onRepeat: () => Promise<void>;
-  onAnnul: () => void;
+  onComplete?: () => void;
+  onCorrect?: () => void;
+  onSummon?: () => Promise<void>;
+  onRepeat?: () => Promise<void>;
+  onAnnul?: () => void;
+  employeeRole?: "medic" | "mechanic";
+  employeePointId?: number;
 };
 
 type HistoryEvent = {
@@ -52,6 +54,12 @@ function historyLabel(action: string, reason: string | null) {
       return "Осмотр создан";
     case "completed":
       return "Осмотр завершён";
+    case "medical_completed":
+      return "Медосмотр проведён";
+    case "mechanic_completed":
+      return "Техосмотр проведён";
+    case "employee_deleted":
+      return "Сотрудник удалён";
     case "corrected":
       return "Результат исправлен";
     case "annulled":
@@ -131,7 +139,17 @@ function lookup(value: string, company = false) {
   window.scrollTo(0, 0);
 }
 
-export function CheckCard({ item, close, onComplete, onCorrect, onSummon, onRepeat, onAnnul }: Props) {
+export function CheckCard({
+  item,
+  close,
+  onComplete,
+  onCorrect,
+  onSummon,
+  onRepeat,
+  onAnnul,
+  employeeRole,
+  employeePointId,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const historyKey = `${item.docId}:${item.version ?? 0}`;
@@ -160,7 +178,8 @@ export function CheckCard({ item, close, onComplete, onCorrect, onSummon, onRepe
 
   useEffect(() => {
     let current = true;
-    fetch(`/api/admin/inspections/history?id=${encodeURIComponent(item.docId)}`, { credentials: "include" })
+    const endpoint = employeeRole ? "/api/employee/inspections/history" : "/api/admin/inspections/history";
+    fetch(`${endpoint}?id=${encodeURIComponent(item.docId)}`, { credentials: "include" })
       .then((response) => (response.ok ? response.json() : { events: [] }))
       .then((body) => {
         if (!current) return;
@@ -175,7 +194,7 @@ export function CheckCard({ item, close, onComplete, onCorrect, onSummon, onRepe
     return () => {
       current = false;
     };
-  }, [historyKey, item.docId]);
+  }, [historyKey, item.docId, employeeRole]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -197,6 +216,36 @@ export function CheckCard({ item, close, onComplete, onCorrect, onSummon, onRepe
     item.medicStatus === "Допущен" || item.medicStatus === "Не допущен" || item.medicTime !== "—";
   const showMechanicDetails =
     item.mechanicStatus === "Допущен" || item.mechanicStatus === "Не допущен" || item.mechanicTime !== "—";
+  const ownStageDone =
+    employeeRole === "medic"
+      ? item.medicStatus === "Допущен" || item.medicStatus === "Не допущен"
+      : item.mechanicStatus === "Допущен" || item.mechanicStatus === "Не допущен";
+  const ownStageRequired =
+    employeeRole === "medic"
+      ? item.inspectionScope !== "mechanic"
+      : employeeRole === "mechanic"
+        ? item.inspectionScope !== "medical"
+        : false;
+  const otherStageDone =
+    employeeRole === "medic"
+      ? item.mechanicStatus === "Допущен" || item.mechanicStatus === "Не допущен"
+      : employeeRole === "mechanic"
+        ? item.medicStatus === "Допущен" || item.medicStatus === "Не допущен"
+        : false;
+  const pointMatches =
+    employeePointId != null &&
+    (item.inspectionPointId == null || item.inspectionPointId === employeePointId);
+  // An active inspection without completed stages may be accepted by an
+  // employee of any active point. Once the other stage is already done, the
+  // inspection must belong to the employee's point.
+  const pointAllowsOwnStage = !otherStageDone || pointMatches;
+  const canCompleteOwnStage =
+    Boolean(employeeRole) &&
+    Boolean(onComplete) &&
+    ownStageRequired &&
+    !ownStageDone &&
+    (item.status === "Ожидание" || item.status === "Явиться") &&
+    pointAllowsOwnStage;
 
   return (
     <dialog
@@ -327,58 +376,70 @@ export function CheckCard({ item, close, onComplete, onCorrect, onSummon, onRepe
           )}
         </section>
       </div>
-      {item.status === "Ожидание" && (
-        <fieldset className="decisions" disabled={busy}>
-          <button className="pill solid" onClick={onComplete}>
-            Оформить результат
-          </button>
-          <button className="underline" onClick={() => run(onSummon)}>
-            Вызвать на пункт
-          </button>
-          <button className="pill danger" onClick={onAnnul}>
-            Аннулировать
-          </button>
-        </fieldset>
-      )}
-      {item.status === "Явиться" && (
-        <fieldset className="decisions" disabled={busy}>
-          <button className="pill solid" onClick={onComplete}>
-            Оформить результат
-          </button>
-          <button className="pill danger" onClick={onAnnul}>
-            Аннулировать
-          </button>
-        </fieldset>
-      )}
-      {(item.status === "Допущен" || item.status === "Не допущен") && (
-        <fieldset className="decisions" disabled={busy}>
-          <button className="pill solid" onClick={onCorrect}>
-            Исправить результат
-          </button>
-          <button className="pill" onClick={() => run(onRepeat)}>
-            Повторный осмотр
-          </button>
-          <button className="pill danger" onClick={onAnnul}>
-            Аннулировать
-          </button>
-        </fieldset>
-      )}
-      {item.status === "Просрочен" && (
-        <fieldset className="decisions" disabled={busy}>
-          <button className="pill" onClick={() => run(onRepeat)}>
-            Повторный осмотр
-          </button>
-          <button className="pill danger" onClick={onAnnul}>
-            Аннулировать
-          </button>
-        </fieldset>
-      )}
-      {item.status === "Аннулирован" && (
-        <fieldset className="decisions" disabled={busy}>
-          <button className="pill" onClick={() => run(onRepeat)}>
-            Повторный осмотр
-          </button>
-        </fieldset>
+      {employeeRole ? (
+        canCompleteOwnStage && (
+          <fieldset className="decisions" disabled={busy}>
+            <button className="pill solid" onClick={onComplete}>
+              {employeeRole === "medic" ? "Провести медосмотр" : "Провести техосмотр"}
+            </button>
+          </fieldset>
+        )
+      ) : (
+        <>
+          {item.status === "Ожидание" && (
+            <fieldset className="decisions" disabled={busy}>
+              <button className="pill solid" onClick={onComplete}>
+                Оформить результат
+              </button>
+              <button className="underline" onClick={() => onSummon && run(onSummon)}>
+                Вызвать на пункт
+              </button>
+              <button className="pill danger" onClick={onAnnul}>
+                Аннулировать
+              </button>
+            </fieldset>
+          )}
+          {item.status === "Явиться" && (
+            <fieldset className="decisions" disabled={busy}>
+              <button className="pill solid" onClick={onComplete}>
+                Оформить результат
+              </button>
+              <button className="pill danger" onClick={onAnnul}>
+                Аннулировать
+              </button>
+            </fieldset>
+          )}
+          {(item.status === "Допущен" || item.status === "Не допущен") && (
+            <fieldset className="decisions" disabled={busy}>
+              <button className="pill solid" onClick={onCorrect}>
+                Исправить результат
+              </button>
+              <button className="pill" onClick={() => onRepeat && run(onRepeat)}>
+                Повторный осмотр
+              </button>
+              <button className="pill danger" onClick={onAnnul}>
+                Аннулировать
+              </button>
+            </fieldset>
+          )}
+          {item.status === "Просрочен" && (
+            <fieldset className="decisions" disabled={busy}>
+              <button className="pill" onClick={() => onRepeat && run(onRepeat)}>
+                Повторный осмотр
+              </button>
+              <button className="pill danger" onClick={onAnnul}>
+                Аннулировать
+              </button>
+            </fieldset>
+          )}
+          {item.status === "Аннулирован" && (
+            <fieldset className="decisions" disabled={busy}>
+              <button className="pill" onClick={() => onRepeat && run(onRepeat)}>
+                Повторный осмотр
+              </button>
+            </fieldset>
+          )}
+        </>
       )}
     </dialog>
   );

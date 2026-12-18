@@ -12,7 +12,7 @@ type UserRow = {
   id: number;
   login: string;
   password_hash: string | null;
-  role: 'admin' | 'customer' | 'driver';
+  role: 'admin' | 'customer' | 'driver' | 'medic' | 'mechanic';
   inspection_point_id?: number | null;
 };
 
@@ -46,8 +46,70 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Неверный логин или пароль' }, { status: 401 });
     }
 
-    if (!['admin', 'customer', 'driver'].includes(user.role)) {
+    if (!['admin', 'customer', 'driver', 'medic', 'mechanic'].includes(user.role)) {
       return NextResponse.json({ error: 'Для пользователя не настроена роль' }, { status: 403 });
+    }
+
+    let inspectionPointId = user.inspection_point_id ?? null;
+    if (user.role === 'medic' || user.role === 'mechanic') {
+      // Employees are bound to a specific active inspection point and never
+      // fall back to another point: the administrator must fix the account.
+      const db = getServerSupabase();
+      let assignedPoint: { id?: unknown } | null = null;
+      if (inspectionPointId) {
+        const { data, error } = await db
+          .from('inspection_points')
+          .select('id')
+          .eq('id', inspectionPointId)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (error) console.error('Ошибка проверки пункта осмотра сотрудника:', error.message);
+        assignedPoint = data;
+      }
+      if (!assignedPoint) {
+        return NextResponse.json(
+          { error: 'Учётная запись сотрудника не привязана к активному пункту осмотра. Обратитесь к администратору.' },
+          { status: 403 },
+        );
+      }
+      inspectionPointId = Number(assignedPoint.id);
+    } else if (user.role === 'admin') {
+      const db = getServerSupabase();
+      let assignedPoint: { id?: unknown } | null = null;
+      if (inspectionPointId) {
+        const { data, error } = await db
+          .from('inspection_points')
+          .select('id')
+          .eq('id', inspectionPointId)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (error) console.error('Ошибка проверки пункта осмотра администратора:', error.message);
+        assignedPoint = data;
+      }
+      if (!assignedPoint) {
+        const { data: firstPoint, error: firstError } = await db
+          .from('inspection_points')
+          .select('id')
+          .is('deleted_at', null)
+          .order('id', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        if (firstError) {
+          console.error('Ошибка поиска первого пункта осмотра:', firstError.message);
+        } else if (firstPoint) {
+          const { error: assignError } = await db
+            .from('users')
+            .update({ inspection_point_id: firstPoint.id })
+            .eq('id', user.id);
+          if (assignError) {
+            console.error('Ошибка назначения пункта осмотра администратору:', assignError.message);
+          } else {
+            inspectionPointId = Number(firstPoint.id);
+          }
+        } else {
+          inspectionPointId = null;
+        }
+      }
     }
 
     const token = createSessionToken();
@@ -59,7 +121,7 @@ export async function POST(request: Request) {
         id: user.id,
         login: user.login,
         role: user.role,
-        inspection_point_id: user.inspection_point_id ?? null,
+        inspection_point_id: inspectionPointId,
       },
     });
 

@@ -46,7 +46,13 @@ function getExpiryClass(value: string | null | undefined): string {
   return "text-slate-800";
 }
 
-export default function DriversTab({ initialSearch = "" }: { initialSearch?: string }) {
+export default function DriversTab({
+  initialSearch = "",
+  readOnly = false,
+}: {
+  initialSearch?: string;
+  readOnly?: boolean;
+}) {
   const [profile, setProfile] = useState<Driver | null>(null);
   const options = useRef<Promise<CustomerOption[]> | null>(null);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -95,7 +101,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
     try {
       const [{ drivers: data, totalCount }, customerOptions] = await Promise.all([
         fetchDrivers({ currentPage, search: debouncedSearch, filter }),
-        (options.current ??= fetchDriverCustomers()),
+        readOnly ? Promise.resolve([] as CustomerOption[]) : (options.current ??= fetchDriverCustomers()),
       ]);
       if (requestId !== latestRequestId.current) return;
       setDrivers(data);
@@ -112,7 +118,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
     } finally {
       if (requestId === latestRequestId.current) setLoading(false);
     }
-  }, [currentPage, debouncedSearch, filter]);
+  }, [currentPage, debouncedSearch, filter, readOnly]);
   useEffect(() => {
     loadData();
   }, [loadData]);
@@ -230,10 +236,12 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
           <option value="expired">Просрочены</option>
         </select>
         <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
-        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить водителя" title="Добавить водителя" onClick={handleAddDriver}>
-          <Plus size={18} />
-          <span>Добавить <span className="action-object">водителя</span></span>
-        </button>
+        {!readOnly && (
+          <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить водителя" title="Добавить водителя" onClick={handleAddDriver}>
+            <Plus size={18} />
+            <span>Добавить <span className="action-object">водителя</span></span>
+          </button>
+        )}
       </div>
       {failed ? (
         <div role="alert" className="wait">
@@ -297,14 +305,18 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
                       <History />
                       <span className="touch-label">История</span>
                     </button>
-                    <button title="Изменить водителя" aria-label="Изменить водителя" onClick={() => handleEditDriver(d)}>
-                      <Edit />
-                      <span className="touch-label">Изменить</span>
-                    </button>
-                    <button title="Удалить водителя" aria-label="Удалить водителя" onClick={() => handleDeleteClick(d)}>
-                      <Trash2 />
-                      <span className="touch-label">Удалить</span>
-                    </button>
+                    {!readOnly && (
+                      <>
+                        <button title="Изменить водителя" aria-label="Изменить водителя" onClick={() => handleEditDriver(d)}>
+                          <Edit />
+                          <span className="touch-label">Изменить</span>
+                        </button>
+                        <button title="Удалить водителя" aria-label="Удалить водителя" onClick={() => handleDeleteClick(d)}>
+                          <Trash2 />
+                          <span className="touch-label">Удалить</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -336,16 +348,18 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
                 <History size={16} />
                 История осмотров
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfile(null);
-                  handleEditDriver(profile);
-                }}
-              >
-                <Edit size={16} />
-                Изменить
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfile(null);
+                    handleEditDriver(profile);
+                  }}
+                >
+                  <Edit size={16} />
+                  Изменить
+                </button>
+              )}
             </>
           }
         >
@@ -377,7 +391,7 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
           </div>
         </Modal>
       )}
-      {isModalOpen && (
+      {!readOnly && isModalOpen && (
         <DriverModal
           isOpen={isModalOpen}
           onClose={() => {
@@ -389,14 +403,16 @@ export default function DriversTab({ initialSearch = "" }: { initialSearch?: str
           onSave={handleSaveDriver}
         />
       )}
-      <DeleteDriverModal
-        isOpen={isDeleteModalOpen}
-        driver={deletingDriver}
-        loading={deleteLoading}
-        errorMessage={deleteError}
-        onClose={handleCloseDeleteModal}
-        onConfirm={handleDeleteConfirm}
-      />
+      {!readOnly && (
+        <DeleteDriverModal
+          isOpen={isDeleteModalOpen}
+          driver={deletingDriver}
+          loading={deleteLoading}
+          errorMessage={deleteError}
+          onClose={handleCloseDeleteModal}
+          onConfirm={handleDeleteConfirm}
+        />
+      )}
       {isHistoryModalOpen && (
         <DriverHistoryModal
           isOpen={isHistoryModalOpen}

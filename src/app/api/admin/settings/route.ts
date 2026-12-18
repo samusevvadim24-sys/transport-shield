@@ -57,6 +57,7 @@ export async function PUT(request: Request) {
       const { data, error } = await db.from("inspection_points")
         .update(point)
         .eq("id", pointId)
+        .is("deleted_at", null)
         .select("id,name,address,medic_surname,mechanic_surname,medical_exam_price,mechanic_exam_price")
         .maybeSingle();
       if (error) throw error;

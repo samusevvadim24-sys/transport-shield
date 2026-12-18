@@ -36,7 +36,7 @@ export default function CustomerContractPage() {
       const [customerResult, assignments] = await Promise.all([
         supabase.from("customers").select("*").eq("id", customerId).single(),
         supabase.from("inspection_points").select("id, drivers!inner(customer_id)")
-          .eq("drivers.customer_id", customerId).order("id"),
+          .eq("drivers.customer_id", customerId).is("deleted_at", null).order("id"),
       ]);
       if (assignments.error) throw assignments.error;
       const points = assignments.data.map((point) => Number(point.id));

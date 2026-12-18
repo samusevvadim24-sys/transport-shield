@@ -5,10 +5,12 @@ import type { NextRequest } from 'next/server';
 export const SESSION_COOKIE = 'ts_auth_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
+export type AuthRole = 'admin' | 'customer' | 'driver' | 'medic' | 'mechanic';
+
 export type AuthSession = {
   id: number;
   login: string;
-  role: 'admin' | 'customer' | 'driver';
+  role: AuthRole;
   inspection_point_id?: number | null;
   exp: number;
 };
@@ -16,7 +18,7 @@ export type AuthSession = {
 type AuthSessionRow = {
   id: number;
   login: string;
-  role: 'admin' | 'customer' | 'driver';
+  role: AuthRole;
   inspection_point_id?: number | null;
   expires_at: string;
 };
@@ -57,7 +59,7 @@ export async function getSessionFromToken(token: string): Promise<AuthSession | 
   const row = data[0] as AuthSessionRow;
   const exp = Math.floor(new Date(row.expires_at).getTime() / 1000);
   if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return null;
-  if (!['admin', 'customer', 'driver'].includes(row.role)) return null;
+  if (!['admin', 'customer', 'driver', 'medic', 'mechanic'].includes(row.role)) return null;
   return { id: row.id, login: row.login, role: row.role, inspection_point_id: row.inspection_point_id ?? null, exp };
 }
 

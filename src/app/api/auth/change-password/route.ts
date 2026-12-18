@@ -8,7 +8,7 @@ type UserRow = {
   id: number;
   login: string;
   password_hash: string | null;
-  role: 'admin' | 'customer' | 'driver';
+  role: 'admin' | 'customer' | 'driver' | 'medic' | 'mechanic';
 };
 
 export async function POST(request: Request) {

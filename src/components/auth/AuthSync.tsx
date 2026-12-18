@@ -8,6 +8,8 @@ const DASHBOARD_BY_ROLE = {
   admin: "/dashboard/admin",
   customer: "/dashboard/customer",
   driver: "/dashboard/driver",
+  medic: "/dashboard/employee",
+  mechanic: "/dashboard/employee",
 } as const;
 
 function getDashboardPath(role: string | undefined) {

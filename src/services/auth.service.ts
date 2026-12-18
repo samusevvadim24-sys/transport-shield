@@ -7,6 +7,8 @@ const getDashboardPath = (role: UserSession['role'] | string | undefined) => {
     case 'admin': return '/dashboard/admin';
     case 'customer': return '/dashboard/customer';
     case 'driver': return '/dashboard/driver';
+    case 'medic':
+    case 'mechanic': return '/dashboard/employee';
     default: return null;
   }
 };

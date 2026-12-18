@@ -712,6 +712,139 @@ button.entry:hover,
   color: var(--muted);
   font-size: 0.6em;
 }
+.point-manager {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.point-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.point-list button {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 650;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.point-list button:hover {
+  border-color: var(--muted);
+}
+.point-list button small {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.point-list button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.point-list button[aria-pressed="true"] small {
+  color: var(--paper);
+  opacity: 0.72;
+}
+.point-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.point-toolbar .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 18px;
+}
+.point-toolbar .pill.danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+.point-empty {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.employee-manager {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.employee-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.employee-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.employee-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.employee-info strong {
+  font-size: 14px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.employee-info small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.employee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.employee-actions .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+}
+.employee-actions .pill.danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+.employee-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

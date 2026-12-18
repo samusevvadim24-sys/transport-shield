@@ -37,8 +37,8 @@ type PeriodProps = Dates & {
   week: () => void;
   month: () => void;
   progress: string;
-  medical: () => void;
-  mechanic: () => void;
+  medical?: () => void;
+  mechanic?: () => void;
 };
 
 function shortDate(date: string) {
@@ -84,11 +84,13 @@ export function JournalTools(props: PeriodProps) {
       <button className="pill mobile-period" aria-haspopup="dialog" onClick={() => setSheet("dates")}>
         <Calendar size={17} /><span>{label}</span>
       </button>
-      <button className="pill solid mobile-export" aria-haspopup="dialog" disabled={!!progress} onClick={() => setSheet("export")}>
-        <Download size={17} />{progress || "Экспорт"}
-      </button>
+      {medical && mechanic && (
+        <button className="pill solid mobile-export" aria-haspopup="dialog" disabled={!!progress} onClick={() => setSheet("export")}>
+          <Download size={17} />{progress || "Экспорт"}
+        </button>
+      )}
       {sheet === "dates" && <DateSheet {...props} close={close} />}
-      {sheet === "export" && (
+      {sheet === "export" && medical && mechanic && (
         <Modal size="compact" title="Экспорт в Excel" subtitle={label} onClose={close} dismissOutside>
           <div className="export-options">
             <button className="pill" onClick={() => { close(); medical(); }}><Download size={18} />Журнал медика</button>

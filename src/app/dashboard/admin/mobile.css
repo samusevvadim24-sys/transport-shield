@@ -374,6 +374,17 @@
     & .preferences { margin-top: 16px; border: none; padding: 0; }
     & .preferences nav button { width: auto; }
     & .preferences h2 { font-size: 20px; }
+    & .point-manager { margin-top: 14px; gap: 10px; }
+    & .point-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    & .point-list button { min-height: 52px; padding: 9px 11px; border-radius: 12px; }
+    & .point-list button small { max-width: 100%; font-size: 11.5px; }
+    & .point-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    & .point-toolbar .pill { width: 100%; min-height: 46px; padding-inline: 10px; font-size: 13px; }
+    & .point-toolbar .pill:only-child { grid-column: 1 / -1; }
+    & .employee-manager { margin-top: 14px; gap: 10px; }
+    & .employee-row { padding: 11px 12px; gap: 8px; }
+    & .employee-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    & .employee-actions .pill { width: 100%; min-height: 44px; justify-content: center; padding-inline: 10px; font-size: 13px; }
     & .preferences .fields { margin: 18px 0; gap: 14px; }
     & .preferences footer { position: sticky; bottom: var(--dock); padding-block: 10px; gap: 8px; background: var(--paper); }
     & .preferences footer span:empty { display: none; }

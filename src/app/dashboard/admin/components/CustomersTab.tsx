@@ -33,7 +33,13 @@ function pluralizeRecords(count: number): string {
   return "записей";
 }
 
-export default function CustomersTab({ initialSearch = "" }: { initialSearch?: string }) {
+export default function CustomersTab({
+  initialSearch = "",
+  readOnly = false,
+}: {
+  initialSearch?: string;
+  readOnly?: boolean;
+}) {
   const [customers, setCustomers] = useState<DatabaseCustomer[]>([]);
   const [history, showHistory] = useState<DatabaseCustomer | null>(null);
   const [filter, setFilter] = useState("");
@@ -209,10 +215,12 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
           <option value="debt">Задолженность</option>
         </select>
         <ResetFilters active={Boolean(search || debouncedSearch || filter)} reset={resetFilters} />
-        <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить заказчика" title="Добавить заказчика" onClick={openCreate}>
-          <Plus size={18} />
-          <span>Добавить <span className="action-object">заказчика</span></span>
-        </button>
+        {!readOnly && (
+          <button className="pill solid" aria-haspopup="dialog" aria-label="Добавить заказчика" title="Добавить заказчика" onClick={openCreate}>
+            <Plus size={18} />
+            <span>Добавить <span className="action-object">заказчика</span></span>
+          </button>
+        )}
       </div>
       {failed ? (
         <div className="wait" role="alert">
@@ -250,15 +258,21 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                   </td>
                   <td data-label="УНП">{c.unp || "—"}</td>
                   <td data-label="Договор">
-                    <a
-                      className="link"
-                      title="Печать договора"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      href={`/dashboard/admin/customers/${c.id}/contract`}
-                    >
-                      <FileText size={16} /> {c.contract_number ? `№ ${c.contract_number}` : "Договор"}
-                    </a>
+                    {readOnly ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileText size={16} /> {c.contract_number ? `№ ${c.contract_number}` : "Договор"}
+                      </span>
+                    ) : (
+                      <a
+                        className="link"
+                        title="Печать договора"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href={`/dashboard/admin/customers/${c.id}/contract`}
+                      >
+                        <FileText size={16} /> {c.contract_number ? `№ ${c.contract_number}` : "Договор"}
+                      </a>
+                    )}
                     <small>{c.contract_date}</small>
                   </td>
                   <td data-label="Баланс, BYN">
@@ -266,10 +280,12 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                       <strong className={balance < 0 ? "danger" : ""}>
                         {balance.toFixed(2)}<span className="touch-label"> BYN</span>
                       </strong>
-                      <button title="Пополнить баланс" aria-label="Пополнить баланс" onClick={() => openBalance(c)}>
-                        <Plus size={17} />
-                        <span className="touch-label">Пополнить</span>
-                      </button>
+                      {!readOnly && (
+                        <button title="Пополнить баланс" aria-label="Пополнить баланс" onClick={() => openBalance(c)}>
+                          <Plus size={17} />
+                          <span className="touch-label">Пополнить</span>
+                        </button>
+                      )}
                     </div>
                   </td>
                   <td data-label="Контакты">
@@ -291,14 +307,18 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
                         <History />
                         <span className="touch-label">История</span>
                       </button>
-                      <button title="Изменить заказчика" aria-label="Изменить заказчика" onClick={() => openEdit(c)}>
-                        <Edit />
-                        <span className="touch-label">Изменить</span>
-                      </button>
-                      <button title="Удалить заказчика" aria-label="Удалить заказчика" onClick={() => openDelete(c)}>
-                        <Trash2 />
-                        <span className="touch-label">Удалить</span>
-                      </button>
+                      {!readOnly && (
+                        <>
+                          <button title="Изменить заказчика" aria-label="Изменить заказчика" onClick={() => openEdit(c)}>
+                            <Edit />
+                            <span className="touch-label">Изменить</span>
+                          </button>
+                          <button title="Удалить заказчика" aria-label="Удалить заказчика" onClick={() => openDelete(c)}>
+                            <Trash2 />
+                            <span className="touch-label">Удалить</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -317,7 +337,7 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
       {history && (
         <CustomerBalanceHistoryModal isOpen={!!history} customer={history} onClose={() => showHistory(null)} />
       )}
-      {isModalOpen && (
+      {!readOnly && isModalOpen && (
         <CustomerModal
           isOpen={isModalOpen}
           onClose={() => {
@@ -328,15 +348,17 @@ export default function CustomersTab({ initialSearch = "" }: { initialSearch?: s
           onSave={handleSaveCustomer}
         />
       )}
-      <DeleteCustomerModal
-        isOpen={isDeleteModalOpen}
-        customer={deletingCustomer}
-        onClose={closeDelete}
-        onConfirm={handleDeleteConfirm}
-        loading={deleteLoading}
-        errorMessage={deleteError}
-      />
-      {isBalanceModalOpen && (
+      {!readOnly && (
+        <DeleteCustomerModal
+          isOpen={isDeleteModalOpen}
+          customer={deletingCustomer}
+          onClose={closeDelete}
+          onConfirm={handleDeleteConfirm}
+          loading={deleteLoading}
+          errorMessage={deleteError}
+        />
+      )}
+      {!readOnly && isBalanceModalOpen && (
         <CustomerBalanceTopUpModal
           isOpen={isBalanceModalOpen}
           customer={balanceCustomer}

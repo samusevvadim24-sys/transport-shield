@@ -5,6 +5,7 @@ import { Wine, Wrench, Activity } from "lucide-react";
 import { Modal } from "../../../Modal";
 import type { Inspection } from "@/types/database.types";
 import { completeInspection, correctInspection } from "@/services/customer-tab.service";
+import { completeInspectionStage } from "@/services/employee.service";
 
 const DEFECTS = [
   { key: "firstAidKit", label: "Отсутствие аптечки" },
@@ -25,6 +26,7 @@ interface InspectionResultModalProps {
   onClose: () => void;
   onSaved: (message: string) => void;
   onConflict: (message: string) => void;
+  employeeRole?: "medic" | "mechanic";
 }
 
 export default function InspectionResultModal({
@@ -34,6 +36,7 @@ export default function InspectionResultModal({
   onClose,
   onSaved,
   onConflict,
+  employeeRole,
 }: InspectionResultModalProps) {
   const initialIssues = inspection?.mechanicReasons ?? [];
   const [systolic, setSystolic] = useState(() => {
@@ -70,8 +73,22 @@ export default function InspectionResultModal({
     inspection.inspectionScope ??
     (inspection as Inspection & { inspection_scope?: string }).inspection_scope ??
     "both";
-  const showMedical = scope === "medical" || scope === "both";
-  const showMechanic = scope === "mechanic" || scope === "both";
+  const needsMedical = scope === "medical" || scope === "both";
+  const needsMechanic = scope === "mechanic" || scope === "both";
+  const medCompleted = inspection.medicStatus === "Допущен" || inspection.medicStatus === "Не допущен";
+  const mechCompleted = inspection.mechanicStatus === "Допущен" || inspection.mechanicStatus === "Не допущен";
+  const employeeStage =
+    employeeRole === "medic" ? "medical" : employeeRole === "mechanic" ? "mechanic" : null;
+  // Administrators complete only the remaining stages; employees always work
+  // with their own single stage.
+  const showMedical =
+    needsMedical &&
+    (mode === "correct" || !medCompleted) &&
+    (!employeeStage || employeeStage === "medical");
+  const showMechanic =
+    needsMechanic &&
+    (mode === "correct" || !mechCompleted) &&
+    (!employeeStage || employeeStage === "mechanic");
 
   const alcoholValue = alcoholDigits === "" ? null : Number(alcoholDigits) / 100;
   const alcoholDisplay = alcoholValue === null ? "" : alcoholValue.toFixed(2);
@@ -104,8 +121,21 @@ export default function InspectionResultModal({
   const selectedIssues = DEFECTS.filter((defect) => reasons[defect.key]).map((defect) => defect.label);
   const allIssues = [...selectedIssues, ...extraIssues];
   const mechanicOk = !showMechanic || allIssues.length === 0;
-  const overallOk = medicalOk && mechanicOk;
-  const canPreviewOverall = medicalComplete;
+  const effectiveMedicalOk = needsMedical
+    ? showMedical
+      ? medicalOk
+      : inspection.medicStatus === "Допущен"
+    : true;
+  const effectiveMechanicOk = needsMechanic
+    ? showMechanic
+      ? mechanicOk
+      : inspection.mechanicStatus === "Допущен"
+    : true;
+  const allStagesResolved =
+    (!needsMedical || (showMedical ? medicalComplete : medCompleted)) &&
+    (!needsMechanic || (showMechanic ? true : mechCompleted));
+  const overallOk = effectiveMedicalOk && effectiveMechanicOk;
+  const canPreviewOverall = allStagesResolved && (!showMedical || medicalComplete);
 
   const appendDigit = (digit: string) => {
     setMessage("");
@@ -135,6 +165,10 @@ export default function InspectionResultModal({
 
   const handleExecute = async () => {
     setMessage("");
+    if (mode === "complete" && !showMedical && !showMechanic) {
+      setMessage("Нет незавершённых этапов осмотра.");
+      return;
+    }
     if (showMedical) {
       if (!pressureComplete) {
         setMessage("Укажите оба показания давления.");
@@ -179,8 +213,9 @@ export default function InspectionResultModal({
 
     setSaving(true);
     try {
-      const result =
-        mode === "complete"
+      const result = employeeRole
+        ? await completeInspectionStage(inspection.docId, inspection.version ?? 1, { medical, mechanic })
+        : mode === "complete"
           ? await completeInspection(inspection.docId, inspection.version ?? 1, { medical, mechanic })
           : await correctInspection(inspection.docId, inspection.version ?? 1, trimmedReason, { medical, mechanic });
 
@@ -193,10 +228,12 @@ export default function InspectionResultModal({
         return;
       }
       const data = result.data as { overall_status?: string } | null;
-      if (mode === "complete") {
-        onSaved(data?.overall_status ? `Осмотр завершён: ${data.overall_status}` : "Осмотр завершён");
-      } else {
+      if (mode === "correct") {
         onSaved(data?.overall_status ? `Результат исправлен: ${data.overall_status}` : "Результат осмотра исправлен");
+      } else if (data?.overall_status === "Допущен" || data?.overall_status === "Не допущен") {
+        onSaved(`Осмотр завершён: ${data.overall_status}`);
+      } else {
+        onSaved("Этап осмотра завершён");
       }
     } catch (error) {
       console.error("Ошибка сохранения результатов осмотра:", error);
@@ -206,9 +243,25 @@ export default function InspectionResultModal({
     }
   };
 
+  const modalTitle =
+    mode === "correct"
+      ? "Исправление результата осмотра"
+      : employeeRole === "medic"
+        ? "Проведение медицинского осмотра"
+        : employeeRole === "mechanic"
+          ? "Проведение технического осмотра"
+          : "Проведение осмотра";
+  const submitLabel = saving
+    ? "Сохранение…"
+    : mode === "correct"
+      ? "Сохранить исправление"
+      : employeeRole
+        ? "Завершить этап"
+        : "Завершить осмотр";
+
   return (
     <Modal
-      title={mode === "correct" ? "Исправление результата осмотра" : "Проведение осмотра"}
+      title={modalTitle}
       subtitle={`${inspection.driver} · ${inspection.car.number} · Заявка № ${inspection.docId}`}
       onClose={onClose}
       busy={saving}
@@ -224,7 +277,7 @@ export default function InspectionResultModal({
             Отмена
           </button>
           <button onClick={handleExecute} disabled={saving}>
-            {saving ? "Сохранение…" : mode === "correct" ? "Сохранить исправление" : "Завершить осмотр"}
+            {submitLabel}
           </button>
         </>
       }

@@ -6,7 +6,7 @@ const SESSION_COOKIE = 'ts_auth_session';
 type ServerSession = {
   id: number;
   login: string;
-  role: 'admin' | 'customer' | 'driver';
+  role: 'admin' | 'customer' | 'driver' | 'medic' | 'mechanic';
   inspection_point_id?: number | null;
   exp: number;
 };
