@@ -382,6 +382,7 @@ export default function ChecksTab({}: ChecksTabProps) {
         }
 
         const medicalStatus = item.medicStatus ?? item.medicalStatus ?? item.status ?? "";
+        const medicalExaminer = item.medic && item.medic !== "—" ? item.medic : "";
         const alcoholVal = item.alcohol !== null && item.alcohol !== undefined ? item.alcohol : 0.0;
         const carNumber = item.car?.number ?? item.carNumber ?? item.govNumber ?? "";
         const carBrand = item.car?.brand ?? item.carBrand ?? item.brand ?? "";
@@ -395,7 +396,7 @@ export default function ChecksTab({}: ChecksTabProps) {
           alcoholVal,
           1,
           medicalStatus,
-          "Медицинский работник",
+          medicalExaminer,
           "",
           carNumber,
           carBrand,
@@ -610,7 +611,7 @@ export default function ChecksTab({}: ChecksTabProps) {
         const mechanicStatus = item.mechanicStatus ?? item.status ?? "";
         const mechanicResult =
           item.mechanicResult ?? item.mechanicIssues ?? item.mechanicInspectionResult ?? "Исправно";
-        const examiner = item.mechanicExaminer ?? item.mechanicInspector ?? item.inspector ?? "Механик";
+        const examiner = item.mechanic && item.mechanic !== "—" ? item.mechanic : "Механик";
         const carNumber = item.car?.number ?? item.carNumber ?? item.govNumber ?? "";
         const carBrand = item.car?.brand ?? item.carBrand ?? item.brand ?? "";
 

@@ -8,6 +8,15 @@ const names = (v: any) => {
   return s && !/^\d+$/.test(s) ? s : "";
 };
 
+const examinerName = (stored: any, user: any, fallback: string) => {
+  const storedName = names(stored);
+  const login = names(user?.login);
+  if (storedName && (!login || storedName.toLowerCase() !== login.toLowerCase())) {
+    return storedName;
+  }
+  return names(user?.surname) || storedName || login || fallback;
+};
+
 export const formatInspectionItem = (item: any): Inspection => {
   const fmt = (v: any, year = false) =>
     v
@@ -32,14 +41,14 @@ export const formatInspectionItem = (item: any): Inspection => {
       inspection: item.drivers?.tech_inspection_expiry || "—",
     },
     car: { number: item.drivers?.car_number || "—", brand: item.drivers?.car_brand || "—" },
-    medic: medDone ? names(item.medical_examiner_name) || names(item.medical_examiner?.surname) || names(item.medical_examiner?.login) || "Медик" : "—",
+    medic: medDone ? examinerName(item.medical_examiner_name, item.medical_examiner, "Медик") : "—",
     medicTime: fmt(item.medical_date),
     medicStatus: item.medical_status || "Ожидание",
     alcohol: item.breathalyzer_value == null ? null : Number(item.breathalyzer_value),
     bloodPressureSystolic: item.blood_pressure_systolic == null ? null : Number(item.blood_pressure_systolic),
     bloodPressureDiastolic: item.blood_pressure_diastolic == null ? null : Number(item.blood_pressure_diastolic),
     drugIntoxication: typeof item.drug_intoxication === "boolean" ? item.drug_intoxication : null,
-    mechanic: mechDone ? names(item.mechanic_examiner_name) || names(item.mechanic_examiner?.surname) || names(item.mechanic_examiner?.login) || "Механик" : "—",
+    mechanic: mechDone ? examinerName(item.mechanic_examiner_name, item.mechanic_examiner, "Механик") : "—",
     mechanicTime: fmt(item.mechanic_date),
     mechanicStatus: item.mechanic_status || "Ожидание",
     inspectionScope: item.inspection_scope || "both",
