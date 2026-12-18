@@ -32,8 +32,6 @@ const EMPTY: SystemSettings = {
   inspection_point_id: null,
   inspection_point_name: "",
   inspection_point_address: "",
-  medic_surname: "",
-  mechanic_surname: "",
   medical_exam_price: 0,
   mechanic_exam_price: 0,
   organization_name: "",
@@ -50,8 +48,6 @@ type PointFields = Pick<
   | "inspection_point_id"
   | "inspection_point_name"
   | "inspection_point_address"
-  | "medic_surname"
-  | "mechanic_surname"
   | "medical_exam_price"
   | "mechanic_exam_price"
 >;
@@ -60,8 +56,6 @@ const EMPTY_POINT_FIELDS: PointFields = {
   inspection_point_id: null,
   inspection_point_name: "",
   inspection_point_address: "",
-  medic_surname: "",
-  mechanic_surname: "",
   medical_exam_price: 0,
   mechanic_exam_price: 0,
 };
@@ -72,8 +66,6 @@ function pointFields(point: InspectionPoint | null): PointFields {
     inspection_point_id: point.id,
     inspection_point_name: point.name,
     inspection_point_address: point.address,
-    medic_surname: point.medic_surname,
-    mechanic_surname: point.mechanic_surname,
     medical_exam_price: point.medical_exam_price,
     mechanic_exam_price: point.mechanic_exam_price,
   };
@@ -192,8 +184,6 @@ export default function AdminSettingsTab() {
     const {
       inspection_point_name,
       inspection_point_address,
-      medic_surname,
-      mechanic_surname,
       medical_exam_price,
       mechanic_exam_price,
       organization_name,
@@ -209,8 +199,6 @@ export default function AdminSettingsTab() {
         updateInspectionPointSettings(selectedId, {
           name: inspection_point_name,
           address: inspection_point_address,
-          medic_surname,
-          mechanic_surname,
           medical_exam_price,
           mechanic_exam_price,
         }),
@@ -313,6 +301,7 @@ export default function AdminSettingsTab() {
     if (editingEmployee) {
       const { employee, error } = await updateEmployee(editingEmployee.id, {
         login: values.login,
+        surname: values.surname,
         role: values.role,
         inspection_point_id: values.inspection_point_id,
         ...(values.password ? { password: values.password } : {}),
@@ -420,6 +409,7 @@ export default function AdminSettingsTab() {
                       <div className="employee-info">
                         <strong>{employee.login}</strong>
                         <small>
+                          {employee.surname ? `${employee.surname} · ` : ""}
                           {employee.role === "medic" ? "Медик" : "Механик"} · {pointName(employee.inspection_point_id)}
                         </small>
                       </div>
@@ -545,22 +535,6 @@ export default function AdminSettingsTab() {
                       value={v.inspection_point_address}
                       onChange={(e) => set("inspection_point_address", e.target.value)}
                       placeholder="Адрес пункта предрейсового осмотра"
-                    />
-                  </Field>
-                  <Field label="Фамилия медика">
-                    <input
-                      className={inputClass}
-                      value={v.medic_surname}
-                      onChange={(e) => set("medic_surname", e.target.value)}
-                      placeholder="Фамилия"
-                    />
-                  </Field>
-                  <Field label="Фамилия механика">
-                    <input
-                      className={inputClass}
-                      value={v.mechanic_surname}
-                      onChange={(e) => set("mechanic_surname", e.target.value)}
-                      placeholder="Фамилия"
                     />
                   </Field>
                   <Field label="Стоимость медосмотра, BYN">

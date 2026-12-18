@@ -2,6 +2,7 @@ import type { Employee, EmployeeRole } from "@/types/database.types";
 
 export interface EmployeeInput {
   login: string;
+  surname: string;
   role: EmployeeRole;
   inspection_point_id: number;
   password: string;
@@ -9,6 +10,7 @@ export interface EmployeeInput {
 
 export interface EmployeeUpdateInput {
   login: string;
+  surname: string;
   role: EmployeeRole;
   inspection_point_id: number;
   password?: string;
@@ -21,6 +23,7 @@ function normalizeEmployee(value: unknown): Employee {
   return {
     id: Number(row.id),
     login: String(row.login ?? ""),
+    surname: String(row.surname ?? ""),
     role,
     inspection_point_id: Number.isInteger(pointId) && pointId > 0 ? pointId : null,
   };

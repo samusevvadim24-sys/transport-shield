@@ -32,6 +32,7 @@ export default function DeleteEmployeeModal({
       consequence="Сотрудник потеряет доступ к системе, его активные сессии будут завершены. История проведённых осмотров сохранится."
     >
       <strong>{employee.login}</strong>
+      {employee.surname ? ` (${employee.surname})` : ""}
       {` · ${roleLabel}`}
       {pointName ? ` · ${pointName}` : ""}
     </Removal>

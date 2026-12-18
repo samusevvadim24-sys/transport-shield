@@ -30,8 +30,8 @@ begin
   insert into public.customers(user_id, number, name, balance) values (v_customer_user, '__DO-LC-C__', '__DO LC Customer__', 0) returning id into v_customer;
   insert into public.customers(user_id, number, name, balance) values (v_customer2_user, '__DO-LC-C2__', '__DO LC Customer 2__', 0) returning id into v_customer2;
 
-  insert into public.inspection_points(name, medic_surname, mechanic_surname, medical_exam_price, mechanic_exam_price)
-    values ('__DO LC Point__', '__do_lc_medic__', '__do_lc_mech__', 1.23, 4.56) returning id into v_point;
+  insert into public.inspection_points(name, medical_exam_price, mechanic_exam_price)
+    values ('__DO LC Point__', 1.23, 4.56) returning id into v_point;
   update public.users set inspection_point_id = v_point where id = v_admin;
 
   insert into public.drivers(user_id, customer_id, driver_id, name, car_brand, car_number, inspection_scope, inspection_point_id)
@@ -110,7 +110,8 @@ begin
 
   if (select breathalyzer_value = 0 and blood_pressure_systolic = 120 and blood_pressure_diastolic = 80
              and drug_intoxication = false and medical_date is not null and mechanic_date is not null
-             and medical_examiner_name = '__do_lc_medic__' and mechanic_examiner_name = '__do_lc_mech__'
+             and medical_examiner_id is null and medical_examiner_name is null
+             and mechanic_examiner_id is null and mechanic_examiner_name is null
              and mechanic_issues = array[]::text[] and completed_at is not null and summon = false
         from public.inspections where id = v_ins) then
     r := r || 'PASS complete saved measurements and specialists | ';
@@ -319,7 +320,8 @@ begin
      and v_res->>'mechanic_status' = 'Допущен'
      and (select breathalyzer_value is null and blood_pressure_systolic is null and blood_pressure_diastolic is null
                  and drug_intoxication is null and medical_date is null and medical_examiner_id is null
-                 and medical_examiner_name is null and mechanic_examiner_name = '__do_lc_mech__'
+                 and medical_examiner_name is null and mechanic_examiner_id is null
+                 and mechanic_examiner_name is null
             from public.inspections where id = v_ins3) then
     r := r || 'PASS mechanic-only complete leaves medical null | ';
   else r := r || 'FAIL mechanic-only complete | '; end if;

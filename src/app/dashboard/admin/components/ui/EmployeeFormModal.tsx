@@ -6,6 +6,7 @@ import type { Employee, EmployeeRole, InspectionPoint } from "@/types/database.t
 
 export interface EmployeeFormValues {
   login: string;
+  surname: string;
   role: EmployeeRole;
   inspection_point_id: number;
   password: string;
@@ -40,6 +41,7 @@ function Field({
 export default function EmployeeFormModal({ employee, points, onClose, onSubmit }: EmployeeFormModalProps) {
   const formId = useId();
   const [login, setLogin] = useState(employee?.login ?? "");
+  const [surname, setSurname] = useState(employee?.surname ?? "");
   const [role, setRole] = useState<EmployeeRole>(employee?.role ?? "medic");
   const [pointId, setPointId] = useState<number>(() => {
     if (employee?.inspection_point_id && points.some((point) => point.id === employee.inspection_point_id)) {
@@ -56,8 +58,13 @@ export default function EmployeeFormModal({ employee, points, onClose, onSubmit 
     event.preventDefault();
     if (saving) return;
     const trimmedLogin = login.trim();
+    const trimmedSurname = surname.trim();
     if (trimmedLogin.length < 3 || trimmedLogin.length > 50 || /\s/.test(trimmedLogin)) {
       setError("Логин должен содержать от 3 до 50 символов без пробелов");
+      return;
+    }
+    if (trimmedSurname.length > 100) {
+      setError("Фамилия не должна превышать 100 символов");
       return;
     }
     if (!pointId || !points.some((point) => point.id === pointId)) {
@@ -77,6 +84,7 @@ export default function EmployeeFormModal({ employee, points, onClose, onSubmit 
     try {
       const submitError = await onSubmit({
         login: trimmedLogin,
+        surname: trimmedSurname,
         role,
         inspection_point_id: pointId,
         password: password.trim(),
@@ -123,7 +131,7 @@ export default function EmployeeFormModal({ employee, points, onClose, onSubmit 
               {error}
             </p>
           )}
-          <Field label="Логин" className="sm:col-span-2">
+          <Field label="Логин">
             <input
               className={inputClass}
               value={login}
@@ -132,6 +140,16 @@ export default function EmployeeFormModal({ employee, points, onClose, onSubmit 
               autoComplete="off"
               autoFocus
               maxLength={50}
+            />
+          </Field>
+          <Field label="Фамилия">
+            <input
+              className={inputClass}
+              value={surname}
+              onChange={(e) => setSurname(e.target.value)}
+              placeholder="Например, Иванов"
+              autoComplete="off"
+              maxLength={100}
             />
           </Field>
           <Field label="Роль">

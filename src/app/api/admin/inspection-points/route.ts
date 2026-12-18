@@ -4,7 +4,7 @@ import { rpcErrorResponse } from "@/lib/api-errors";
 import { priceError, validPrices } from "@/lib/inspection-prices";
 import { getServerSupabase } from "@/lib/server-supabase";
 
-const POINT_COLUMNS = "id,name,address,medic_surname,mechanic_surname,medical_exam_price,mechanic_exam_price";
+const POINT_COLUMNS = "id,name,address,medical_exam_price,mechanic_exam_price";
 
 function mapPoint(value: unknown) {
   const point = (value ?? {}) as Record<string, unknown>;
@@ -12,8 +12,6 @@ function mapPoint(value: unknown) {
     id: Number(point.id),
     name: String(point.name ?? ""),
     address: String(point.address ?? ""),
-    medic_surname: String(point.medic_surname ?? ""),
-    mechanic_surname: String(point.mechanic_surname ?? ""),
     medical_exam_price: Number(point.medical_exam_price ?? 0),
     mechanic_exam_price: Number(point.mechanic_exam_price ?? 0),
   };
@@ -83,8 +81,6 @@ export async function POST(request: Request) {
       p_actor_id: session.id,
       p_name: name,
       p_address: String(input.address ?? "").trim(),
-      p_medic_surname: String(input.medic_surname ?? "").trim(),
-      p_mechanic_surname: String(input.mechanic_surname ?? "").trim(),
       p_medical_exam_price: medicalExamPrice,
       p_mechanic_exam_price: mechanicExamPrice,
     });

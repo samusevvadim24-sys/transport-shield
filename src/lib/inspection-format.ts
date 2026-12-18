@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Inspection } from "@/types/database.types";
 
-export const INSPECTION_BASE_SELECT = `*, drivers!inspections_driver_id_fkey (id,driver_id,name,license_number,license_expiry,medical_expiry,tech_inspection_expiry,car_brand,car_number,inspection_scope,is_blacklisted,inspection_point_id,customers(name)), medical_examiner:users!inspections_medical_examiner_id_fkey(id,login), mechanic_examiner:users!inspections_mechanic_examiner_id_fkey(id,login)`;
+export const INSPECTION_BASE_SELECT = `*, drivers!inspections_driver_id_fkey (id,driver_id,name,license_number,license_expiry,medical_expiry,tech_inspection_expiry,car_brand,car_number,inspection_scope,is_blacklisted,inspection_point_id,customers(name)), medical_examiner:users!inspections_medical_examiner_id_fkey(id,login,surname), mechanic_examiner:users!inspections_mechanic_examiner_id_fkey(id,login,surname)`;
 
 const names = (v: any) => {
   const s = String(v ?? "").trim();
@@ -32,14 +32,14 @@ export const formatInspectionItem = (item: any): Inspection => {
       inspection: item.drivers?.tech_inspection_expiry || "—",
     },
     car: { number: item.drivers?.car_number || "—", brand: item.drivers?.car_brand || "—" },
-    medic: medDone ? names(item.medical_examiner_name) || names(item.medical_examiner?.login) || "Медик" : "—",
+    medic: medDone ? names(item.medical_examiner_name) || names(item.medical_examiner?.surname) || names(item.medical_examiner?.login) || "Медик" : "—",
     medicTime: fmt(item.medical_date),
     medicStatus: item.medical_status || "Ожидание",
     alcohol: item.breathalyzer_value == null ? null : Number(item.breathalyzer_value),
     bloodPressureSystolic: item.blood_pressure_systolic == null ? null : Number(item.blood_pressure_systolic),
     bloodPressureDiastolic: item.blood_pressure_diastolic == null ? null : Number(item.blood_pressure_diastolic),
     drugIntoxication: typeof item.drug_intoxication === "boolean" ? item.drug_intoxication : null,
-    mechanic: mechDone ? names(item.mechanic_examiner_name) || names(item.mechanic_examiner?.login) || "Механик" : "—",
+    mechanic: mechDone ? names(item.mechanic_examiner_name) || names(item.mechanic_examiner?.surname) || names(item.mechanic_examiner?.login) || "Механик" : "—",
     mechanicTime: fmt(item.mechanic_date),
     mechanicStatus: item.mechanic_status || "Ожидание",
     inspectionScope: item.inspection_scope || "both",

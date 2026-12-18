@@ -33,8 +33,6 @@ export default function InspectionPointCreateModal({ onClose, onCreate }: Inspec
   const formId = useId();
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
-  const [medicSurname, setMedicSurname] = useState("");
-  const [mechanicSurname, setMechanicSurname] = useState("");
   const [medicalPrice, setMedicalPrice] = useState(0.9);
   const [mechanicPrice, setMechanicPrice] = useState(0.9);
   const [error, setError] = useState("");
@@ -58,8 +56,6 @@ export default function InspectionPointCreateModal({ onClose, onCreate }: Inspec
       const createError = await onCreate({
         name: trimmedName,
         address: address.trim(),
-        medic_surname: medicSurname.trim(),
-        mechanic_surname: mechanicSurname.trim(),
         medical_exam_price: medicalPrice,
         mechanic_exam_price: mechanicPrice,
       });
@@ -113,22 +109,6 @@ export default function InspectionPointCreateModal({ onClose, onCreate }: Inspec
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="Адрес пункта предрейсового осмотра"
-            />
-          </Field>
-          <Field label="Фамилия медика">
-            <input
-              className={inputClass}
-              value={medicSurname}
-              onChange={(e) => setMedicSurname(e.target.value)}
-              placeholder="Фамилия"
-            />
-          </Field>
-          <Field label="Фамилия механика">
-            <input
-              className={inputClass}
-              value={mechanicSurname}
-              onChange={(e) => setMechanicSurname(e.target.value)}
-              placeholder="Фамилия"
             />
           </Field>
           <Field label="Стоимость медосмотра, BYN">

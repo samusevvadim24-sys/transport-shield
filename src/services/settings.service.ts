@@ -7,8 +7,6 @@ export interface SystemSettings {
   inspection_point_id: number | null;
   inspection_point_name: string;
   inspection_point_address: string;
-  medic_surname: string;
-  mechanic_surname: string;
   medical_exam_price: number;
   mechanic_exam_price: number;
   organization_name: string;
@@ -23,8 +21,6 @@ export interface SystemSettings {
 export interface InspectionPointInput {
   name: string;
   address: string;
-  medic_surname: string;
-  mechanic_surname: string;
   medical_exam_price: number;
   mechanic_exam_price: number;
 }
@@ -34,8 +30,6 @@ const EMPTY: SystemSettings = {
   inspection_point_id: null,
   inspection_point_name: "",
   inspection_point_address: "",
-  medic_surname: "",
-  mechanic_surname: "",
   medical_exam_price: 0,
   mechanic_exam_price: 0,
   organization_name: "",
@@ -47,15 +41,13 @@ const EMPTY: SystemSettings = {
   organization_director_name: "",
 };
 
-const POINT_COLUMNS = "id,name,address,medic_surname,mechanic_surname,medical_exam_price,mechanic_exam_price";
+const POINT_COLUMNS = "id,name,address,medical_exam_price,mechanic_exam_price";
 
 function normalizePoint(point: Record<string, unknown>): InspectionPoint {
   return {
     id: Number(point.id),
     name: String(point.name ?? ""),
     address: String(point.address ?? ""),
-    medic_surname: String(point.medic_surname ?? ""),
-    mechanic_surname: String(point.mechanic_surname ?? ""),
     medical_exam_price: Number(point.medical_exam_price ?? 0),
     mechanic_exam_price: Number(point.mechanic_exam_price ?? 0),
   };
@@ -215,8 +207,6 @@ export async function fetchSystemSettings(pointId?: number | null): Promise<Syst
     inspection_point_id: Number(point.id),
     inspection_point_name: String(point.name ?? ""),
     inspection_point_address: String(point.address ?? ""),
-    medic_surname: String(point.medic_surname ?? ""),
-    mechanic_surname: String(point.mechanic_surname ?? ""),
     medical_exam_price: Number(point.medical_exam_price ?? 0),
     mechanic_exam_price: Number(point.mechanic_exam_price ?? 0),
     organization_name: org?.organization_name ?? "",
@@ -230,14 +220,13 @@ export async function fetchSystemSettings(pointId?: number | null): Promise<Syst
 }
 
 export async function updateInspectionPointSettings(pointId: number, values: {
-  name?: string; address: string; medic_surname: string; mechanic_surname: string;
+  name?: string; address: string;
   medical_exam_price: number; mechanic_exam_price: number;
 }) {
   if (!Number.isFinite(pointId) || pointId <= 0) return { data: null, error: new Error("Некорректный пункт осмотра") };
   const response = await fetch("/api/admin/settings", {
     method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include",
     body: JSON.stringify({ pointId, inspection_point_name: values.name ?? "", inspection_point_address: values.address,
-      medic_surname: values.medic_surname, mechanic_surname: values.mechanic_surname,
       medical_exam_price: values.medical_exam_price, mechanic_exam_price: values.mechanic_exam_price }),
   });
   let body: { error?: string; point?: unknown } = {};

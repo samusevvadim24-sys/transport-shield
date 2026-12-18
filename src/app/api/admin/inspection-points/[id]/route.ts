@@ -19,8 +19,6 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     const payload = {
       ...(body?.name?.trim() ? { name: body.name.trim() } : {}),
       address: String(body?.address ?? "").trim(),
-      medic_surname: String(body?.medic_surname ?? "").trim(),
-      mechanic_surname: String(body?.mechanic_surname ?? "").trim(),
       medical_exam_price: body.medical_exam_price,
       mechanic_exam_price: body.mechanic_exam_price,
       updated_at: new Date().toISOString(),
@@ -30,7 +28,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
       .update(payload)
       .eq("id", id)
       .is("deleted_at", null)
-      .select("id,name,address,medic_surname,mechanic_surname,medical_exam_price,mechanic_exam_price")
+      .select("id,name,address,medical_exam_price,mechanic_exam_price")
       .maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "Пункт осмотра не найден" }, { status: 404 });

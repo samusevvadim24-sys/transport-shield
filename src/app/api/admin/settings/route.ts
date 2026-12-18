@@ -18,8 +18,8 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const db = getServerSupabase();
     const hasPointFields = [
-      "inspection_point_name", "inspection_point_address", "medic_surname",
-      "mechanic_surname", "medical_exam_price", "mechanic_exam_price",
+      "inspection_point_name", "inspection_point_address",
+      "medical_exam_price", "mechanic_exam_price",
     ].some((key) => Object.prototype.hasOwnProperty.call(body, key));
     const hasOrganizationFields = [
       "organization_name", "organization_address", "organization_bank_account",
@@ -47,8 +47,6 @@ export async function PUT(request: Request) {
           ? { name: String(body.inspection_point_name).trim() }
           : {}),
         address: String(body?.inspection_point_address ?? "").trim(),
-        medic_surname: String(body?.medic_surname ?? "").trim(),
-        mechanic_surname: String(body?.mechanic_surname ?? "").trim(),
         medical_exam_price: body.medical_exam_price,
         mechanic_exam_price: body.mechanic_exam_price,
         updated_at: new Date().toISOString(),
@@ -58,7 +56,7 @@ export async function PUT(request: Request) {
         .update(point)
         .eq("id", pointId)
         .is("deleted_at", null)
-        .select("id,name,address,medic_surname,mechanic_surname,medical_exam_price,mechanic_exam_price")
+        .select("id,name,address,medical_exam_price,mechanic_exam_price")
         .maybeSingle();
       if (error) throw error;
       if (!data) return NextResponse.json({ error: "Пункт осмотра не найден" }, { status: 404 });
