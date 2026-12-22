@@ -10,15 +10,24 @@ export function Status({ value }: { value: string }) {
     </span>
   );
 }
-function Stage({ status, time }: { status: string; time: string }) {
+function Stage({ role, status, time, examiner }: {
+  role: "Медик" | "Механик";
+  status: string;
+  time: string;
+  examiner: string;
+}) {
+  const completed = status === "Допущен" || status === "Не допущен";
+  const name = completed && examiner !== "—" && examiner !== role ? examiner : "";
   return (
-    <span className="stage" title={`${status} · ${time}`}>
+    <span className="stage" data-completed={completed} title={[role, status, time, name].filter(Boolean).join(" · ")}>
+      <span className="touch-label">{role}</span>
       {status === "Допущен" ? (
         <Check size={17} />
       ) : status === "Не допущен" ? (
         <X className="danger" size={17} />
       ) : null}
       {time.split(", ").at(-1)}
+      {name && <small>{name}</small>}
     </span>
   );
 }
@@ -40,12 +49,12 @@ export function CheckRow({ item, selected, open }: { item: Inspection; selected:
         <small>{item.car.brand}</small>
       </span>
       {item.inspectionScope !== "mechanic" ? (
-        <Stage status={item.medicStatus} time={item.medicTime} />
+        <Stage role="Медик" status={item.medicStatus} time={item.medicTime} examiner={item.medic} />
       ) : (
         <span className="stage">—</span>
       )}
       {item.inspectionScope !== "medical" ? (
-        <Stage status={item.mechanicStatus} time={item.mechanicTime} />
+        <Stage role="Механик" status={item.mechanicStatus} time={item.mechanicTime} examiner={item.mechanic} />
       ) : (
         <span className="stage">—</span>
       )}

@@ -484,7 +484,11 @@ button.entry:hover,
   background: var(--soft);
 }
 .stage {
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 0 5px;
+}
+.stage small {
+  width: 100%;
 }
 .desk[data-night="true"] .stage svg:not(.danger) {
   color: var(--green);
@@ -1090,12 +1094,6 @@ html:has(.desk .modal[open], .inspection:modal) {
   }
   .registry tr:first-child {
     border-top: 1px solid var(--line);
-  }
-  .entry .stage {
-    display: none;
-  }
-  .entry {
-    grid-template-columns: 12% 1.6fr 1fr 20% 18px;
   }
   .tools .query {
     flex-basis: 100%;
