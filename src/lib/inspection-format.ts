@@ -2,8 +2,6 @@
 import type { Inspection } from "@/types/database.types";
 import { journalTimestamp } from "./inspection-journal";
 
-export const INSPECTION_BASE_SELECT = `*, drivers!inspections_driver_id_fkey (id,driver_id,name,license_number,license_expiry,medical_expiry,tech_inspection_expiry,car_brand,car_number,inspection_scope,is_blacklisted,inspection_point_id,customers(name)), medical_examiner:users!inspections_medical_examiner_id_fkey(id,login,surname), mechanic_examiner:users!inspections_mechanic_examiner_id_fkey(id,login,surname)`;
-
 const names = (v: any) => {
   const s = String(v ?? "").trim();
   return s && !/^\d+$/.test(s) ? s : "";
@@ -27,19 +25,22 @@ export const formatInspectionItem = (item: any): Inspection => {
   const mechDone = !!item.mechanic_date && ["Допущен", "Не допущен"].includes(item.mechanic_status);
   return {
     docId: String(item.id),
-    id: item.drivers?.driver_id ? `${item.drivers.driver_id}_${item.id}` : item.id,
-    driver: item.drivers?.name || "Не указан",
-    customer: item.drivers?.customers?.name || "Не указан",
+    id: item.id,
+    driverCode: item.driver_code ?? null,
+    driverDeleted: item.driver_id === null,
+    customerDeleted: item.customer_deleted === true,
+    driver: item.driver_name || (item.driver_id === null ? "Водитель удалён" : "Не указан"),
+    customer: item.customer_name || (item.customer_deleted ? "Заказчик удалён" : "Не указан"),
     date: fmt(item.requested_at || item.created_at, true),
     dateISO: item.requested_at || item.created_at,
     status: item.overall_status || "Ожидание",
     documents: {
-      license: item.drivers?.license_number || "—",
-      licenseExpires: item.drivers?.license_expiry || "—",
-      medical: item.drivers?.medical_expiry || "—",
-      inspection: item.drivers?.tech_inspection_expiry || "—",
+      license: item.license_number || "—",
+      licenseExpires: item.license_expiry || "—",
+      medical: item.medical_expiry || "—",
+      inspection: item.tech_inspection_expiry || "—",
     },
-    car: { number: item.drivers?.car_number || "—", brand: item.drivers?.car_brand || "—" },
+    car: { number: item.car_number || "—", brand: item.car_brand || "—" },
     medic: medDone ? examinerName(item.medical_examiner_name, item.medical_examiner, "Медик") : "—",
     medicTime: fmt(item.medical_date),
     medicStatus: item.medical_status || "Ожидание",
@@ -51,7 +52,7 @@ export const formatInspectionItem = (item: any): Inspection => {
     mechanicTime: fmt(item.mechanic_date),
     mechanicStatus: item.mechanic_status || "Ожидание",
     inspectionScope: item.inspection_scope || "both",
-    isBlacklisted: item.drivers?.is_blacklisted === true,
+    isBlacklisted: item.is_blacklisted === true,
     mechanicReasons: item.mechanic_issues || [],
     medicalExaminerId: item.medical_examiner_id ?? null,
     mechanicExaminerId: item.mechanic_examiner_id ?? null,

@@ -13,13 +13,14 @@ interface Props {
 }
 
 export default function CustomerDashboardSummary({ drivers, checks, stats, formatted }: Props) {
+  const inspected = new Set(checks.map((check) => check.driver_id));
   const cards: Array<[string, number, ElementType, string]> = [
     ["Допущено", stats.approved, CheckCircle2, "text-emerald-500"],
     ["Не допущено", stats.rejected, XCircle, "text-red-500"],
     ["Ожидание", stats.pending, Clock3, "text-amber-500"],
     [
       "Без осмотра",
-      Math.max(0, drivers.length - new Set(checks.map((c) => c.driver_id)).size),
+      drivers.filter((driver) => !inspected.has(driver.id)).length,
       AlertTriangle,
       "text-slate-400",
     ],

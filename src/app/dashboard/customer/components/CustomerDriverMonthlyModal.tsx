@@ -21,7 +21,7 @@ export default function CustomerDriverMonthlyModal({
 }: Props) {
   return (
     <Modal
-      title={selectedDriver.name || "Без имени"}
+      title={`${selectedDriver.name || "Без имени"}${selectedDriver.archived ? " · Архив" : ""}`}
       subtitle={`Сводка за ${monthLabel} · ${selectedDriver.car_brand || "Автомобиль"} ${selectedDriver.car_number || ""}`}
       onClose={onClose}
       dismissOutside
@@ -46,6 +46,9 @@ export default function CustomerDriverMonthlyModal({
               {c.overall_status}
             </span>
           </header>
+          {(c.car_number || c.car_brand) && (c.car_number !== selectedDriver.car_number || c.car_brand !== selectedDriver.car_brand) && (
+            <small>{[c.car_brand, c.car_number].filter(Boolean).join(" · ")}</small>
+          )}
           <div className="log-stages">
             <div>
               Медик<strong>{c.medical_status}</strong>

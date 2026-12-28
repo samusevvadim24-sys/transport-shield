@@ -30,7 +30,7 @@ export default function DeleteCustomerModal({
       onConfirm={onConfirm}
       error={errorMessage}
       dismissOutside
-      consequence="Связанный пользователь тоже будет удалён. Отменить это действие нельзя."
+      consequence="Связанный пользователь тоже будет удалён. Название заказчика и прошлые осмотры останутся в журнале. Отменить удаление нельзя."
     >
       <strong>{customer.name}</strong>
       {customer.number && ` · № ${customer.number}`}

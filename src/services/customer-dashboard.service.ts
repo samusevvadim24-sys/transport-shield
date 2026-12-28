@@ -1,15 +1,12 @@
-/* eslint-disable prefer-const */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { supabase } from "@/lib/supabase";
 import { fetchCustomerInspectionCharges } from "./customer-balance-history.service";
 
 export interface CustomerDriver {
   id: number;
+  archived?: boolean;
   driver_id: string;
-  number: string;
-  customer_id: number;
   name: string;
-  license_number: string;
   car_brand: string;
   car_number: string;
 }
@@ -17,12 +14,14 @@ export interface CustomerDriver {
 export interface CustomerInspection {
   id: number;
   driver_id: number;
+  driver_code: string | null;
+  driver_name: string | null;
+  car_brand: string | null;
+  car_number: string | null;
   overall_status: string;
   medical_status: string;
   mechanic_status: string;
   requested_at: string;
-  alcohol?: number;
-  mechanic_reasons?: string[];
 }
 
 export interface CustomerBalanceTransaction {
@@ -42,65 +41,31 @@ export interface CustomerBalanceTransaction {
 }
 
 export const CustomerDashboardService = {
-  async getDrivers(user: any): Promise<CustomerDriver[]> {
-    const userId = user.id;
-    let customerIdToSearch = user.customer_id;
-
-    if (!customerIdToSearch && userId) {
-      const { data: customerRecord } = await supabase
-        .from("customers")
-        .select("id")
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (customerRecord) customerIdToSearch = customerRecord.id;
-    }
-
-    const finalId = customerIdToSearch || userId;
+  async getDrivers(customerId: number): Promise<CustomerDriver[]> {
     const { data, error } = await supabase
       .from("drivers")
-      .select("*")
-      .eq("customer_id", finalId);
+      .select("id,driver_id,name,car_brand,car_number")
+      .eq("customer_id", customerId);
+    if (error) throw error;
 
-    if (error) {
-      console.error("Ошибка загрузки водителей заказчика:", error.message);
-      return [];
-    }
-
-    return (data || []).map((d: any) => ({
+    return (data ?? []).map((d) => ({
       id: d.id,
       driver_id: d.driver_id || "",
-      number: d.number || "",
-      customer_id: d.customer_id,
       name: d.name || "",
-      license_number: d.license_number || "",
       car_brand: d.car_brand || "",
       car_number: d.car_number || "",
     }));
   },
 
-  async getInspections(driverIds: number[]): Promise<CustomerInspection[]> {
-    if (driverIds.length === 0) return [];
-    const { data, error } = await supabase
-      .from("inspections")
-      .select("*")
-      .in("driver_id", driverIds)
-      .order("requested_at", { ascending: false });
-
-    if (error) {
-      console.error("Ошибка загрузки осмотров:", error.message);
-      return [];
-    }
-
-    return (data || []).map((item: any) => ({
-      id: item.id,
-      driver_id: item.driver_id,
-      overall_status: item.overall_status || "Ожидание",
-      medical_status: item.medical_status || "Ожидание",
-      mechanic_status: item.mechanic_status || "Ожидание",
-      requested_at: item.requested_at,
-      alcohol: item.alcohol || 0,
-      mechanic_reasons: item.mechanic_reasons || [],
-    }));
+  async getInspections(customerId: number): Promise<CustomerInspection[]> {
+    const response = await fetch(`/api/customer/inspections?customerId=${customerId}`, {
+      credentials: "include", cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Не удалось загрузить осмотры заказчика");
+    type Row = Omit<CustomerInspection, "driver_id"> & { driver_record_id: number | null };
+    const rows: Row[] = await response.json();
+    // An old charge may lack an internal driver ID. Keep such records separate.
+    return rows.map(({ driver_record_id, ...row }) => ({ ...row, driver_id: driver_record_id ?? -row.id }));
   },
 
   async getBalanceTransactions(customerId: number): Promise<CustomerBalanceTransaction[]> {

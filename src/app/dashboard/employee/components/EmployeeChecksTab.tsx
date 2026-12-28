@@ -10,7 +10,7 @@ import { CheckRow } from "../../admin/components/ui/CheckRow";
 import { CheckCard } from "../../admin/components/ui/CheckCard";
 import InspectionResultModal from "../../admin/components/ui/InspectionResultModal";
 import { supabase } from "@/lib/supabase";
-import { journalToday } from "@/lib/inspection-journal";
+import { journalToday, PAGE_SIZE } from "@/lib/inspection-journal";
 import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
   toISO,
@@ -21,7 +21,6 @@ import {
   isSameDay,
 } from "../../../utils/dates";
 import { WEEKDAYS_RU } from "../../../utils/constants";
-import { PAGE_SIZE } from "@/services/customer-tab.service";
 import { fetchEmployeeInspections, type EmployeeJournalCounts } from "@/services/employee.service";
 
 interface EmployeeChecksTabProps {
@@ -247,7 +246,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
           ))}
         </div>
         <div className="tools journal-tools">
-          <Query value={query} onChange={setQuery} hint="ФИО, госномер или ВУ" />
+          <Query value={query} onChange={setQuery} hint="ФИО, заказчик, госномер или ВУ" />
           <JournalTools
             start={startDateFilter}
             end={endDateFilter}

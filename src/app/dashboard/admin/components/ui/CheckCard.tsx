@@ -240,6 +240,7 @@ export function CheckCard({
   // inspection must belong to the employee's point.
   const pointAllowsOwnStage = !otherStageDone || pointMatches;
   const canCompleteOwnStage =
+    !item.driverDeleted &&
     Boolean(employeeRole) &&
     Boolean(onComplete) &&
     ownStageRequired &&
@@ -269,14 +270,21 @@ export function CheckCard({
         {item.status === "Просрочен" && <small>Срок ожидания истёк через 12 часов</small>}
         {item.repeatOfInspectionId != null && <small>Повторный осмотр по заявке № {item.repeatOfInspectionId}</small>}
         <h2>
-          <button className="link" onClick={() => lookup(item.driver)}>
-            {item.driver}
-          </button>
+          {item.driverDeleted ? item.driver : (
+            <button className="link" onClick={() => lookup(item.driver)}>{item.driver}</button>
+          )}
         </h2>
-        <button className="link" onClick={() => lookup(item.customer, true)}>
-          {item.customer}
-        </button>{" "}
-        · ID {String(item.id).split("_")[0]}
+        {item.customerDeleted ? item.customer : (
+          <button className="link" onClick={() => lookup(item.customer, true)}>{item.customer}</button>
+        )}
+        {item.driverCode && ` · ID ${item.driverCode}`}
+        {(item.driverDeleted || item.customerDeleted) && (
+          <p className="mt-1 text-sm">
+            {item.driverDeleted && "Карточка водителя удалена. "}
+            {item.customerDeleted && "Карточка заказчика удалена. "}
+            Данные сохранены в истории осмотра.
+          </p>
+        )}
         {item.isBlacklisted && <p className="danger">Примечание</p>}
         <p className="mt-3">
           <Status value={item.status} />
@@ -386,57 +394,31 @@ export function CheckCard({
         )
       ) : (
         <>
-          {item.status === "Ожидание" && (
+          {(item.status === "Ожидание" || item.status === "Явиться") && (
             <fieldset className="decisions" disabled={busy}>
-              <button className="pill solid" onClick={onComplete}>
-                Оформить результат
-              </button>
-              <button className="underline" onClick={() => onSummon && run(onSummon)}>
-                Вызвать на пункт
-              </button>
+              {!item.driverDeleted && (
+                <button className="pill solid" onClick={onComplete}>Оформить результат</button>
+              )}
+              {!item.driverDeleted && item.status === "Ожидание" && (
+                <button className="underline" onClick={() => onSummon && run(onSummon)}>Вызвать на пункт</button>
+              )}
               <button className="pill danger" onClick={onAnnul}>
                 Аннулировать
               </button>
             </fieldset>
           )}
-          {item.status === "Явиться" && (
+          {["Допущен", "Не допущен", "Просрочен", "Аннулирован"].includes(item.status) &&
+            !(item.driverDeleted && item.status === "Аннулирован") && (
             <fieldset className="decisions" disabled={busy}>
-              <button className="pill solid" onClick={onComplete}>
-                Оформить результат
-              </button>
-              <button className="pill danger" onClick={onAnnul}>
-                Аннулировать
-              </button>
-            </fieldset>
-          )}
-          {(item.status === "Допущен" || item.status === "Не допущен") && (
-            <fieldset className="decisions" disabled={busy}>
-              <button className="pill solid" onClick={onCorrect}>
-                Исправить результат
-              </button>
-              <button className="pill" onClick={() => onRepeat && run(onRepeat)}>
-                Повторный осмотр
-              </button>
-              <button className="pill danger" onClick={onAnnul}>
-                Аннулировать
-              </button>
-            </fieldset>
-          )}
-          {item.status === "Просрочен" && (
-            <fieldset className="decisions" disabled={busy}>
-              <button className="pill" onClick={() => onRepeat && run(onRepeat)}>
-                Повторный осмотр
-              </button>
-              <button className="pill danger" onClick={onAnnul}>
-                Аннулировать
-              </button>
-            </fieldset>
-          )}
-          {item.status === "Аннулирован" && (
-            <fieldset className="decisions" disabled={busy}>
-              <button className="pill" onClick={() => onRepeat && run(onRepeat)}>
-                Повторный осмотр
-              </button>
+              {(item.status === "Допущен" || item.status === "Не допущен") && (
+                <button className="pill solid" onClick={onCorrect}>Исправить результат</button>
+              )}
+              {!item.driverDeleted && (
+                <button className="pill" onClick={() => onRepeat && run(onRepeat)}>Повторный осмотр</button>
+              )}
+              {item.status !== "Аннулирован" && (
+                <button className="pill danger" onClick={onAnnul}>Аннулировать</button>
+              )}
             </fieldset>
           )}
         </>

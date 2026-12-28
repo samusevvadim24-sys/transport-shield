@@ -1,8 +1,28 @@
-import type { CustomerInspection } from "@/services/customer-dashboard.service";
+import type { CustomerDriver, CustomerInspection } from "@/services/customer-dashboard.service";
 
 export interface CheckData extends CustomerInspection {
   dateISO: string;
   time: string;
+}
+
+// The journal is newest first. Archived drivers appear only on days they were inspected.
+export function driversForDate(active: CustomerDriver[], checks: CheckData[]) {
+  const roster = new Map(active.map((driver) => [driver.id, driver]));
+  const seen = new Set<number>();
+  for (const check of checks) {
+    if (seen.has(check.driver_id)) continue;
+    seen.add(check.driver_id);
+    const driver = roster.get(check.driver_id);
+    roster.set(check.driver_id, {
+      id: check.driver_id,
+      archived: !driver,
+      name: check.driver_name || driver?.name || "Водитель удалён",
+      driver_id: check.driver_code ?? "",
+      car_brand: check.car_brand ?? "",
+      car_number: check.car_number ?? "",
+    });
+  }
+  return Array.from(roster.values());
 }
 
 export const tone = (s: string) =>

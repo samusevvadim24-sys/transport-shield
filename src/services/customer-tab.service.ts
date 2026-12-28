@@ -1,84 +1,40 @@
-import { supabase } from "@/lib/supabase";
-import { INSPECTION_BASE_SELECT, formatInspectionItem } from "@/lib/inspection-format";
-import { filterPeriod, journalFilter, journalPeriod, type JournalEntry, type JournalStage } from "@/lib/inspection-journal";
-
-export { formatInspectionItem };
-
-export const PAGE_SIZE = 30;
+import { EXPORT_PAGE_SIZE, type JournalEntry, type JournalStage } from "@/lib/inspection-journal";
+import type { Inspection } from "@/types/database.types";
 
 type JournalFilters = { startDateFilter: string; endDateFilter: string; search: string };
 
-function driverSearch(search: string) {
-  const text = search.trim();
-  return `name.ilike.%${text}%,car_number.ilike.%${text}%,driver_id.ilike.%${text}%,license_number.ilike.%${text}%`;
-}
-
-function inspectionQuery(search: string) {
-  const query = supabase.from("inspections").select(INSPECTION_BASE_SELECT, { count: "exact" });
-  return search.trim()
-    ? query.not("drivers", "is", null).or(driverSearch(search), { referencedTable: "drivers" })
-    : query;
+async function readJournal<T>(filters: JournalFilters, options: Record<string, string>): Promise<T> {
+  const params = new URLSearchParams(options);
+  if (filters.startDateFilter) params.set("start", filters.startDateFilter);
+  if (filters.endDateFilter) params.set("end", filters.endDateFilter);
+  if (filters.search.trim()) params.set("search", filters.search.trim());
+  const response = await fetch(`/api/admin/inspections?${params}`, { credentials: "include", cache: "no-store" });
+  if (!response.ok) throw new Error("Не удалось загрузить журнал осмотров");
+  return response.json();
 }
 
 export async function fetchInspectionsData({
-  currentPage, statusFilter, startDateFilter, endDateFilter, search,
+  currentPage, statusFilter, ...filters
 }: JournalFilters & { currentPage: number; statusFilter: string }) {
-  const period = journalPeriod(startDateFilter, endDateFilter);
-  const { data, error, count } = await journalFilter(inspectionQuery(search), statusFilter, period)
-    .order("completed_at", { ascending: false, nullsFirst: true })
-    .order("created_at", { ascending: false })
-    .range((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE - 1);
-  if (error) throw error;
-  return { formatted: (data ?? []).map(formatInspectionItem), totalCount: count ?? 0 };
-}
-
-export async function fetchStatusCounts({ startDateFilter, endDateFilter, search }: JournalFilters) {
-  const period = journalPeriod(startDateFilter, endDateFilter);
-  const counts = { Все: 0, Допущен: 0, Ожидание: 0, "Не допущен": 0, Явиться: 0, Аннулирован: 0 };
-  let ids: (string | number)[] | null = null;
-  if (search.trim()) {
-    const { data, error } = await supabase.from("drivers").select("id").or(driverSearch(search));
-    if (error || !data?.length) return counts;
-    ids = data.map((row) => row.id);
-  }
-  const statuses = Object.keys(counts) as (keyof typeof counts)[];
-  await Promise.all(statuses.map(async (status) => {
-    const query = supabase.from("inspections").select("id", { count: "exact", head: true });
-    if (ids) query.in("driver_id", ids);
-    const { count } = await journalFilter(query, status, period);
-    counts[status] = count ?? 0;
-  }));
-  return counts;
+  return readJournal<{ inspections: Inspection[]; totalCount: number; counts: Record<string, number> }>(
+    filters, { page: String(currentPage), status: statusFilter },
+  );
 }
 
 export async function fetchJournalExport(
   stage: JournalStage,
-  { startDateFilter, endDateFilter, search }: JournalFilters,
+  filters: JournalFilters,
   onProgress: (progress: { current: number; total: number }) => void,
 ): Promise<JournalEntry[]> {
-  // Stages of a single inspection can be completed on different days.
-  const dateColumn = `${stage}_date` as const;
-  const period = journalPeriod(startDateFilter, endDateFilter);
   const entries: JournalEntry[] = [];
-  let total = 0;
-  do {
-    const query = inspectionQuery(search).in(`${stage}_status`, ["Допущен", "Не допущен"]);
-    const { data, error, count } = await filterPeriod(query, dateColumn, period)
-      .order(dateColumn, { ascending: true, nullsFirst: false })
-      .order("id", { ascending: true })
-      .range(entries.length, entries.length + PAGE_SIZE - 1);
-    if (error) throw error;
-    if (!data?.length) break;
-    for (const row of data) {
-      entries.push({ ...formatInspectionItem(row), performedAt: row[dateColumn] ?? null });
-    }
-    total = count ?? entries.length;
-    onProgress({ current: Math.ceil(entries.length / PAGE_SIZE), total: Math.ceil(total / PAGE_SIZE) });
-  } while (entries.length < total);
-  return entries;
+  for (let page = 1; ; page++) {
+    const result = await readJournal<{ entries: JournalEntry[]; totalCount: number }>(filters, { stage, page: String(page) });
+    entries.push(...result.entries);
+    onProgress({ current: page, total: Math.ceil(result.totalCount / EXPORT_PAGE_SIZE) });
+    if (entries.length >= result.totalCount) return entries;
+    if (result.entries.length < EXPORT_PAGE_SIZE) throw new Error("Получена неполная страница журнала");
+  }
 }
-
-export async function fetchSingleInspection(id:string|number){const{data,error}=await supabase.from("inspections").select(INSPECTION_BASE_SELECT).eq("id",id).maybeSingle();return error||!data?null:formatInspectionItem(data);}
 
 async function action(id:string, actionName:string, extra:Record<string,unknown> = {}) {
   try {

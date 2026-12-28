@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import XLSX from "xlsx-js-style";
 import reader from "xlsx";
+import { createClient } from "@supabase/supabase-js";
 
 const load = createJiti(import.meta.url, {
   alias: { "@": fileURLToPath(new URL("../src", import.meta.url)) },
@@ -13,8 +14,9 @@ const load = createJiti(import.meta.url, {
 });
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "offline-test";
-const { fetchInspectionsData, fetchStatusCounts, fetchJournalExport, PAGE_SIZE } = load("@/services/customer-tab.service");
-const { journalPeriod, journalToday } = load("@/lib/inspection-journal");
+const { fetchInspectionsData, fetchJournalExport } = load("@/services/customer-tab.service");
+const { journalPeriod, journalToday, EXPORT_PAGE_SIZE } = load("@/lib/inspection-journal");
+const { readInspectionJournal, readJournalExport } = load("@/lib/inspection-queries");
 const { toISO } = load("@/app/utils/dates");
 const { buildJournalWorkbook } = load("@/lib/inspection-export");
 
@@ -35,9 +37,17 @@ const inspection = {
 };
 
 // Exercise the real Supabase query builder without connecting to a database.
-function mockRows(t, rows) {
+function mockRows(t, rows, scope = { role: "admin" }) {
   const requests = [];
+  const db = createClient("https://example.invalid", "offline-test");
   t.mock.method(globalThis, "fetch", async (url, { method }) => {
+    if (String(url).startsWith("/api/admin/inspections?")) {
+      const params = new URL(url, "https://example.invalid").searchParams;
+      const stage = params.get("stage");
+      const result = stage ? await readJournalExport(db, stage, params) : await readInspectionJournal(db, scope, params);
+      return Response.json(result);
+    }
+    assert.equal(new URL(url).pathname, "/rest/v1/inspection_journal");
     const params = new URL(url).searchParams;
     requests.push({ method, params });
     const offset = Number(params.get("offset"));
@@ -104,14 +114,14 @@ test("Excel: переход через полночь по Минску и от�
 });
 
 test("Excel: на второй странице сохраняются поиск и сортировка по этапу", async (t) => {
-  const rows = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => ({ ...inspection, id: i + 1 }));
+  const rows = Array.from({ length: EXPORT_PAGE_SIZE + 1 }, (_, i) => ({ ...inspection, id: i + 1 }));
   const requests = mockRows(t, rows);
   const progress = [];
   const items = await fetchJournalExport("medical", { ...period, search: "1234" }, (p) => progress.push(p));
   assert.deepEqual(items.map((item) => item.docId), rows.map((row) => String(row.id)));
   assert.deepEqual(progress, [{ current: 1, total: 2 }, { current: 2, total: 2 }]);
-  assert.equal(requests[1].params.get("offset"), String(PAGE_SIZE));
-  assert.match(requests[1].params.get("drivers.or"), /1234/);
+  assert.equal(requests[1].params.get("offset"), String(EXPORT_PAGE_SIZE));
+  assert.equal(requests[1].params.get("search_text"), "ilike.%1234%");
   assert.equal(requests[1].params.get("order"), "medical_date.asc.nullslast,id.asc");
 });
 
@@ -119,15 +129,14 @@ test("«Сегодня»: список и счётчик «Явиться» ис
   const requests = mockRows(t, [{ id: 1, requested_at: inspection.requested_at, overall_status: "Явиться", completed_at: null }]);
   await fetchInspectionsData({ ...period, currentPage: 1, statusFilter: "Явиться" });
   await fetchInspectionsData({ ...period, currentPage: 1, statusFilter: "Все" });
-  await fetchStatusCounts(period);
   const summoned = requests.filter(({ params }) => params.get("overall_status") === "eq.Явиться");
-  assert.deepEqual(summoned.map(({ method }) => method), ["GET", "HEAD"]);
+  assert.deepEqual(summoned.map(({ method }) => method).sort(), ["GET", "HEAD"]);
   for (const { params } of summoned) {
     assert.deepEqual(params.getAll("requested_at"), bounds);
     assert.equal(params.has("completed_at"), false);
   }
   const all = requests.filter(({ params }) => params.has("or"));
-  assert.deepEqual(all.map(({ method }) => method), ["GET", "HEAD"]);
+  assert.deepEqual(all.map(({ method }) => method).sort(), ["GET", "HEAD"]);
   for (const { params } of all) {
     assert.match(params.get("or"), /overall_status\.in\.\("Ожидание","Явиться"\),requested_at\.gte\.[^,]+,requested_at\.lt\./);
   }
@@ -138,10 +147,81 @@ test("«Все»: «Явиться» входит и в односторонни
   for (const dates of [{ startDateFilter: "" }, { endDateFilter: "" }]) {
     await fetchInspectionsData({ ...period, ...dates, currentPage: 1, statusFilter: "Все" });
   }
-  assert.match(requests[0].params.get("or"), /Явиться"\),requested_at\.lt/);
-  assert.match(requests[1].params.get("or"), /Явиться"\),requested_at\.gte/);
+  const lists = requests.filter(({ method }) => method === "GET");
+  assert.match(lists[0].params.get("or"), /Явиться"\),requested_at\.lt/);
+  assert.match(lists[1].params.get("or"), /Явиться"\),requested_at\.gte/);
   assert.equal(toISO(journalToday(new Date("2026-12-31T21:00:00Z"))), "2027-01-01");
   assert.deepEqual(journalPeriod("2026-02-30", ""), { startIso: null, endIso: null });
+});
+
+const archived = {
+  ...inspection, driver_id: null, driver_record_id: 101, driver_code: "42.1", driver_name: "Тестовый Водитель",
+  customer_name: "Старый парк", customer_deleted: true, car_number: "1234АА", car_brand: "Марка",
+  license_number: "ВУ-123", license_expiry: "2030-01-01", medical_expiry: "2031-01-01", tech_inspection_expiry: "2032-01-01",
+};
+
+test("Удалённые участники: журнал, карточка, поиск, счётчики и обе выгрузки берут сохранённые сведения", async (t) => {
+  const requests = mockRows(t, [archived]);
+  const filters = { ...period, search: "Старый парк" };
+  const { inspections, totalCount } = await fetchInspectionsData({ ...filters, currentPage: 1, statusFilter: "Все" });
+  const [item] = inspections;
+  assert.equal(totalCount, 1);
+  assert.equal(item.driverDeleted, true);
+  assert.equal(item.customerDeleted, true);
+  assert.equal(item.driverCode, archived.driver_code);
+  assert.deepEqual(item.documents, { license: "ВУ-123", licenseExpires: "2030-01-01", medical: "2031-01-01", inspection: "2032-01-01" });
+  const { CheckRow } = load("@/app/dashboard/admin/components/ui/CheckRow");
+  const { CheckCard } = load("@/app/dashboard/admin/components/ui/CheckCard");
+  for (const component of [CheckRow, CheckCard]) {
+    const html = renderToStaticMarkup(createElement(component, { item }));
+    assert.match(html, /Тестовый Водитель/);
+    assert.match(html, /Старый парк/);
+    assert.match(html, /1234АА/);
+    assert.doesNotMatch(html, /Не указан|Повторный осмотр|Вызвать на пункт/);
+  }
+  for (const stage of ["medical", "mechanic"]) {
+    const sheet = await exportSheet(stage, filters);
+    assert.deepEqual([sheet.B8.v, sheet.C8.v, sheet.K8.v, sheet.L8.v], ["Тестовый Водитель", "Старый парк", "1234АА", "Марка"]);
+  }
+  for (const { params } of requests) assert.equal(params.get("search_text"), "ilike.%Старый парк%");
+});
+
+test("Журнал сотрудника сохраняет ограничение по пункту при поиске удалённого водителя", async (t) => {
+  const requests = mockRows(t, [archived], { role: "employee", pointId: 17 });
+  const result = await fetchInspectionsData({ ...period, search: "42.1", currentPage: 1, statusFilter: "Все" });
+  assert.equal(result.inspections[0].driver, archived.driver_name);
+  for (const { params } of requests) {
+    assert.match(params.getAll("or")[0], /inspection_point_id.eq.17,/);
+    assert.equal(params.get("search_text"), "ilike.%42.1%");
+  }
+});
+
+test("Кабинет заказчика: водитель из архива не заменяет действующего с тем же номером", async (t) => {
+  const { driversForDate } = load("@/app/dashboard/customer/types");
+  const { CustomerDashboardService } = load("@/services/customer-dashboard.service");
+  const Summary = load("@/app/dashboard/customer/components/CustomerDashboardSummary").default;
+  const Grid = load("@/app/dashboard/customer/components/CustomerDriversGrid").default;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url, "/api/customer/inspections?customerId=7");
+    return Response.json([archived, { ...archived, id: 2 }]);
+  });
+  const checks = await CustomerDashboardService.getInspections(7);
+  const roster = [{ id: 202, name: "Новый водитель", driver_id: archived.driver_code }];
+  const visible = driversForDate(roster, checks);
+  assert.equal(visible.length, 2);
+  assert.equal(visible[1].name, archived.driver_name);
+  assert.equal(visible[1].archived, true);
+  assert.equal(visible[0].name, "Новый водитель");
+  assert.equal(driversForDate([], checks).length, 1);
+  assert.deepEqual(driversForDate(roster, []), roster);
+  const grid = renderToStaticMarkup(createElement(Grid, { drivers: visible, checks, search: "Тестовый" }));
+  assert.match(grid, /Архив/);
+  assert.match(grid, /2 прохождения/);
+  assert.doesNotMatch(grid, /Новый водитель/);
+  const summary = renderToStaticMarkup(createElement(Summary, {
+    drivers: roster, checks, stats: { approved: 0, rejected: 2, pending: 0 },
+  }));
+  assert.match(summary, /Без осмотра <b>1<\/b>/);
 });
 
 test("Вызов: уведомление, действия и история используют пункт текущего осмотра", () => {

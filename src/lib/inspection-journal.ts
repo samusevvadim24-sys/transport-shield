@@ -2,6 +2,8 @@ import type { Inspection } from "@/types/database.types";
 
 export type JournalStage = "medical" | "mechanic";
 export type JournalEntry = Inspection & { performedAt: string | null };
+export const PAGE_SIZE = 30;
+export const EXPORT_PAGE_SIZE = 250;
 
 // Both the browser and the employee API use the inspection points' calendar (Minsk, UTC+3).
 const MINSK_OFFSET_MS = 3 * 60 * 60 * 1000;

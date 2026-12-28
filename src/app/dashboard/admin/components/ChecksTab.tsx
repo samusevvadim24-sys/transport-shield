@@ -11,7 +11,7 @@ import { CheckCard } from "../components/ui/CheckCard";
 import InspectionResultModal from "../components/ui/InspectionResultModal";
 import AnnulInspectionModal from "../components/ui/AnnulInspectionModal";
 import { supabase } from "@/lib/supabase";
-import { journalToday, type JournalStage } from "@/lib/inspection-journal";
+import { journalToday, PAGE_SIZE, type JournalStage } from "@/lib/inspection-journal";
 import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
   toISO,
@@ -23,10 +23,8 @@ import {
 } from "../../../utils/dates";
 import { WEEKDAYS_RU } from "../../../utils/constants";
 import {
-  PAGE_SIZE,
   fetchInspectionsData,
   fetchJournalExport,
-  fetchStatusCounts,
   repeatInspection,
   updateInspectionSummon,
 } from "../../../../services/customer-tab.service";
@@ -177,9 +175,10 @@ export default function ChecksTab({}: ChecksTabProps) {
     setLoading(true);
     setFailed(false);
     fetchInspectionsData({ currentPage, statusFilter, startDateFilter, endDateFilter, search })
-      .then(({ formatted, totalCount }) => {
+      .then(({ inspections, totalCount, counts }) => {
         if (!current) return;
-        setInspections(formatted);
+        setInspections(inspections);
+        setStatusCounts(counts);
         setTotalRecords(totalCount);
         if (currentPage > Math.max(1, Math.ceil(totalCount / PAGE_SIZE))) setCurrentPage(1);
       })
@@ -193,17 +192,6 @@ export default function ChecksTab({}: ChecksTabProps) {
       current = false;
     };
   }, [currentPage, statusFilter, startDateFilter, endDateFilter, search, revision]);
-  useEffect(() => {
-    let current = true;
-    fetchStatusCounts({ startDateFilter, endDateFilter, search })
-      .then((counts) => {
-        if (current) setStatusCounts(counts);
-      })
-      .catch(console.error);
-    return () => {
-      current = false;
-    };
-  }, [startDateFilter, endDateFilter, search, revision]);
   // Reapply the same server-side search, period and pagination after a burst of updates.
   useEffect(() => {
     let timer: number | undefined;
@@ -336,7 +324,7 @@ export default function ChecksTab({}: ChecksTabProps) {
           ))}
         </div>
         <div className="tools journal-tools">
-          <Query value={query} onChange={setQuery} hint="ФИО, госномер или ВУ" />
+          <Query value={query} onChange={setQuery} hint="ФИО, заказчик, госномер или ВУ" />
           <JournalTools
             start={startDateFilter}
             end={endDateFilter}

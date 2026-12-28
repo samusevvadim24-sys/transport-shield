@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
@@ -13,7 +12,7 @@ import CustomerSidebar from "./components/CustomerSidebar";
 import CustomerDriversGrid from "./components/CustomerDriversGrid";
 import CustomerDriverMonthlyModal from "./components/CustomerDriverMonthlyModal";
 import CustomerDashboardSummary from "./components/CustomerDashboardSummary";
-import type { CheckData } from "./types";
+import { driversForDate, type CheckData } from "./types";
 import { History, LogOut, Menu, X } from "lucide-react";
 
 const normalizeString = (value: any): string => (value == null ? "" : String(value).trim());
@@ -50,6 +49,7 @@ export default function CustomerPage() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [checksLoading, setChecksLoading] = useState(true);
+  const [checksFailed, setChecksFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [mobileHistory, setMobileHistory] = useState(false);
@@ -90,7 +90,6 @@ export default function CustomerPage() {
             [normalizeString(c.type), normalizeString(c.name)].filter(Boolean).join(" ") || "Заказчик",
           );
           setBalance(Number(c.balance || 0));
-          setDrivers(await CustomerDashboardService.getDrivers({ ...user, customer_id: id }));
         }
       } catch (e) {
         console.error(e);
@@ -104,15 +103,19 @@ export default function CustomerPage() {
     };
   }, [router]);
   useEffect(() => {
-    if (!drivers.length) {
-      setAllChecks([]);
-      setChecksLoading(false);
-      return;
-    }
+    if (!customerId) return;
+    let revision = 0;
     const load = async () => {
+      const request = ++revision;
       setChecksLoading(true);
       try {
-        const data = await CustomerDashboardService.getInspections(drivers.map((d) => d.id));
+        const [roster, data] = await Promise.all([
+          CustomerDashboardService.getDrivers(customerId),
+          CustomerDashboardService.getInspections(customerId),
+        ]);
+        if (request !== revision) return;
+        setDrivers(roster);
+        setChecksFailed(false);
         setAllChecks(
           data.map((x) => {
             const d = x.requested_at ? new Date(x.requested_at) : new Date();
@@ -126,8 +129,11 @@ export default function CustomerPage() {
             } as CheckData;
           }),
         );
+      } catch (error) {
+        if (request === revision) setChecksFailed(true);
+        console.error("Ошибка обновления осмотров заказчика:", error);
       } finally {
-        setChecksLoading(false);
+        if (request === revision) setChecksLoading(false);
       }
     };
     load();
@@ -136,9 +142,10 @@ export default function CustomerPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "inspections" }, load)
       .subscribe();
     return () => {
+      revision++;
       supabase.removeChannel(ch);
     };
-  }, [drivers]);
+  }, [customerId]);
   useEffect(() => {
     if (!customerId) return;
     let active = true;
@@ -180,6 +187,7 @@ export default function CustomerPage() {
   }, [customerId]);
   const selectedISO = iso(selectedDate);
   const checks = useMemo(() => allChecks.filter((c) => c.dateISO === selectedISO), [allChecks, selectedISO]);
+  const visibleDrivers = useMemo(() => driversForDate(drivers, checks), [drivers, checks]);
   const prefix = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, "0")}`;
   const monthChecks = useMemo(() => allChecks.filter((c) => c.dateISO.startsWith(prefix)), [allChecks, prefix]);
   const selectedDriverChecks = selectedDriver
@@ -343,15 +351,19 @@ export default function CustomerPage() {
             setViewDate={setViewDate}
             setSelectedDate={setSelectedDate}
           />
-          <CustomerDriversGrid
-            drivers={drivers}
-            checks={checks}
-            checksLoading={checksLoading}
-            search={search}
-            formatted={formatted}
-            setSearch={setSearch}
-            onSelectDriver={setSelectedDriver}
-          />
+          {checksFailed ? (
+            <p className="wait" role="alert">Не удалось загрузить осмотры. Обновите страницу.</p>
+          ) : (
+            <CustomerDriversGrid
+              drivers={visibleDrivers}
+              checks={checks}
+              checksLoading={checksLoading}
+              search={search}
+              formatted={formatted}
+              setSearch={setSearch}
+              onSelectDriver={setSelectedDriver}
+            />
+          )}
         </section>
       </main>
       {selectedDriver && (

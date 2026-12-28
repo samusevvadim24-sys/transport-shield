@@ -98,6 +98,7 @@ export default function CustomerDriversGrid({
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-base font-bold">{d.name || "Без имени"}</div>
+                      {d.archived && <span className="text-xs text-slate-500">Архив</span>}
                       <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
                         {d.car_brand || "Автомобиль"}
                         {d.car_number ? ` • ${d.car_number}` : ""}
