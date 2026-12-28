@@ -6,7 +6,13 @@ export type DriverStatus =
   | "Явиться"
   | string;
 
-export function getDisplayStatus(status?: string, address?: string): string {
+export type DriverCheckStatus = {
+  overall_status?: string;
+  inspection_points?: { name?: string | null; address?: string | null } | null;
+};
+
+export function getDisplayStatus(check: DriverCheckStatus): string {
+  const status = check.overall_status;
   switch (status) {
     case "Допущен":
       return "Подтверждено";
@@ -14,10 +20,13 @@ export function getDisplayStatus(status?: string, address?: string): string {
       return "Отклонено";
     case "Отстранен":
       return "Отстранен";
-    case "Явиться":
-      return address
-        ? `Необходимо явиться на пункт предрейсового осмотра по адресу: ${address}`
-        : "Необходимо явиться на пункт предрейсового осмотра по адресу, указанному администратором";
+    case "Явиться": {
+      // The administrator can summon a driver to a different point for this inspection.
+      const address = check.inspection_points?.address?.trim();
+      if (address) return `Необходимо явиться на пункт предрейсового осмотра по адресу: ${address}`;
+      const name = check.inspection_points?.name?.trim();
+      return `Необходимо явиться на пункт предрейсового осмотра${name ? ` «${name}»` : ""}. Уточните адрес у администратора.`;
+    }
     case "Ожидание":
       return "Ожидание";
     default:

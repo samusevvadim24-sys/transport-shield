@@ -1,5 +1,4 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { JournalTools } from "./ui/MobileTools";
@@ -12,6 +11,7 @@ import { CheckCard } from "../components/ui/CheckCard";
 import InspectionResultModal from "../components/ui/InspectionResultModal";
 import AnnulInspectionModal from "../components/ui/AnnulInspectionModal";
 import { supabase } from "@/lib/supabase";
+import { journalToday, type JournalStage } from "@/lib/inspection-journal";
 import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
   toISO,
@@ -25,6 +25,7 @@ import { WEEKDAYS_RU } from "../../../utils/constants";
 import {
   PAGE_SIZE,
   fetchInspectionsData,
+  fetchJournalExport,
   fetchStatusCounts,
   repeatInspection,
   updateInspectionSummon,
@@ -74,9 +75,9 @@ export default function ChecksTab({}: ChecksTabProps) {
   const [endPickerOpen, setEndPickerOpen] = useState(false);
 
   const [startCursor, setStartCursor] = useState(() =>
-    startDateFilter ? fromISO(startDateFilter) : new Date(),
+    startDateFilter ? fromISO(startDateFilter) : journalToday(),
   );
-  const [endCursor, setEndCursor] = useState(() => (endDateFilter ? fromISO(endDateFilter) : new Date()));
+  const [endCursor, setEndCursor] = useState(() => (endDateFilter ? fromISO(endDateFilter) : journalToday()));
 
   const startPickerRef = useRef<HTMLDivElement>(null);
   const endPickerRef = useRef<HTMLDivElement>(null);
@@ -102,7 +103,7 @@ export default function ChecksTab({}: ChecksTabProps) {
 
   const selectedStartDate = startDateFilter ? fromISO(startDateFilter) : null;
   const selectedEndDate = endDateFilter ? fromISO(endDateFilter) : null;
-  const todayDateObj = new Date();
+  const todayDateObj = journalToday();
 
   function resetFilters() {
     setQuery("");
@@ -118,11 +119,7 @@ export default function ChecksTab({}: ChecksTabProps) {
   }
 
   const handleSelectToday = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    const todayStr = `${year}-${month}-${day}`;
+    const todayStr = toISO(journalToday());
 
     setStartDateFilter(todayStr);
     setEndDateFilter(todayStr);
@@ -133,7 +130,7 @@ export default function ChecksTab({}: ChecksTabProps) {
   };
 
   const handleSelectCurrentWeek = () => {
-    const now = new Date();
+    const now = journalToday();
     const dayOfWeek = now.getDay();
     const distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 
@@ -152,7 +149,7 @@ export default function ChecksTab({}: ChecksTabProps) {
   };
 
   const handleSelectCurrentMonth = () => {
-    const now = new Date();
+    const now = journalToday();
     const year = now.getFullYear();
     const month = now.getMonth();
 
@@ -169,8 +166,7 @@ export default function ChecksTab({}: ChecksTabProps) {
 
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [loading, setLoading] = useState(true);
-  const [exportingMechanic, setExportingMechanic] = useState(false);
-  const [exportingMedical, setExportingMedical] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState({ current: 0, total: 0 });
 
   const [resultModal, setResultModal] = useState<{ mode: "complete" | "correct"; inspection: Inspection } | null>(null);
@@ -285,463 +281,33 @@ export default function ChecksTab({}: ChecksTabProps) {
     reload((n) => n + 1);
   };
 
-  // Экспорт «Журнал медика»
-  const handleExportMedical = async () => {
-    if (exportingMedical) return;
-
-    setExportingMedical(true);
-    setExportProgress({ current: 0, total: 0 });
-
+  const handleExport = async (stage: JournalStage) => {
+    if (exporting) return;
+    setExporting(true);
     try {
-      const allInspections: any[] = [];
-      let page = 1;
-      let totalCount = 0;
-
-      do {
-        const { formatted, totalCount: fetchedTotal } = await fetchInspectionsData({
-          currentPage: page,
-          statusFilter: "Все",
-          startDateFilter,
-          endDateFilter,
-          search,
-        });
-
-        totalCount = fetchedTotal ?? 0;
-        allInspections.push(...(formatted ?? []));
-
-        const totalPagesToFetch = Math.ceil(totalCount / PAGE_SIZE) || 1;
-        setExportProgress({ current: Math.min(page, totalPagesToFetch), total: totalPagesToFetch });
-        page += 1;
-      } while (allInspections.length < totalCount);
-
-      if (allInspections.length === 0) {
-        setNotice("Нет данных для экспорта");
-        return;
-      }
-
-      const filteredInspections = allInspections.filter((item: any) => {
-        const medicalStatus = String(item.medicStatus ?? item.medicalStatus ?? "")
-          .trim()
-          .toLowerCase();
-        const fallbackStatus = String(item.status ?? "")
-          .trim()
-          .toLowerCase();
-        const status = medicalStatus || fallbackStatus;
-        return status === "допущен" || status === "не допущен";
-      });
-
-      if (filteredInspections.length === 0) {
+      const entries = await fetchJournalExport(stage, { startDateFilter, endDateFilter, search }, setExportProgress);
+      if (!entries.length) {
         setNotice("Нет записей со статусами «Допущен» или «Не допущен» за выбранный период");
         return;
       }
-
-      const sortedInspections = [...filteredInspections].sort((a: any, b: any) => {
-        const dateA = new Date(a.date || a.dateTime || 0).getTime();
-        const dateB = new Date(b.date || b.dateTime || 0).getTime();
-        return dateA - dateB;
-      });
-
-      const { default: XLSX } = await import("xlsx-js-style");
-      const workbook = XLSX.utils.book_new();
-
-      const headerRow = [
-        "№ П/П",
-        "Фамилия, собственное имя, Отчество (если таковое имеется) водителя механического транспортного средства",
-        "Место работы водителя",
-        "Дата и точное время проведения предрейсового и иного медицинского обследования водителя",
-        "",
-        "Результаты предрейсового и иного медицинского обследования (наличие/отсутствие паров алкоголя)",
-        "кол-во проверок",
-        "Решение, принятое по результатам медицинского осмотра",
-        "Фамилия, собственное имя, отчество и подпись лица, проводившего медицинский осмотр",
-        "ПОДПИСЬ",
-        "Гос. Номер",
-        "Автомобиль",
-      ];
-
-      const rows = sortedInspections.map((item: any, index: number) => {
-        const rawDate = String(item.date ?? item.dateTime ?? "").trim();
-        const parsedDate = rawDate ? new Date(rawDate.replace(" ", "T")) : null;
-        const isValidDate = parsedDate && !Number.isNaN(parsedDate.getTime());
-
-        let datePart = "";
-        let timePart = "";
-
-        if (isValidDate) {
-          const d = String(parsedDate!.getDate()).padStart(2, "0");
-          const m = String(parsedDate!.getMonth() + 1).padStart(2, "0");
-          const y = parsedDate!.getFullYear();
-          datePart = `${d}.${m}.${y}`;
-
-          const hh = String(parsedDate!.getHours()).padStart(2, "0");
-          const mm = String(parsedDate!.getMinutes()).padStart(2, "0");
-          timePart = `${hh}:${mm}`;
-        } else {
-          datePart = rawDate.split(/[ T]/)[0]?.replace(/,/g, "") || "";
-          timePart = rawDate.split(/[ T]/)[1]?.slice(0, 5) || "";
-        }
-
-        const medicalStatus = item.medicStatus ?? item.medicalStatus ?? item.status ?? "";
-        const medicalExaminer = item.medic && item.medic !== "—" ? item.medic : "";
-        const alcoholVal = item.alcohol !== null && item.alcohol !== undefined ? item.alcohol : 0.0;
-        const carNumber = item.car?.number ?? item.carNumber ?? item.govNumber ?? "";
-        const carBrand = item.car?.brand ?? item.carBrand ?? item.brand ?? "";
-
-        return [
-          index + 1,
-          item.driver ?? "",
-          item.customer ?? "",
-          datePart,
-          timePart,
-          alcoholVal,
-          1,
-          medicalStatus,
-          medicalExaminer,
-          "",
-          carNumber,
-          carBrand,
-        ];
-      });
-
-      const emptyRow = ["", "", "", "", "", "", "", "", "", "", "", ""];
-
-      const appRow = [...emptyRow];
-      appRow[7] = "Приложение 2";
-
-      const titleRow = [...emptyRow];
-      titleRow[7] = "Журнал проведения предрейсовых и иных медицинских обследований водителей";
-
-      const formRow = [...emptyRow];
-      formRow[7] = "Форма";
-
-      const startRowData = [...emptyRow];
-      startRowData[7] = 'Начат "___" ____________ 2026г.';
-
-      const endRowData = [...emptyRow];
-      endRowData[7] = 'Окончен "___" ____________ 2026г.';
-
-      const wsData = [appRow, titleRow, formRow, startRowData, endRowData, [], headerRow, ...rows];
-
-      const worksheet = XLSX.utils.aoa_to_sheet(wsData);
-
-      worksheet["!cols"] = [
-        { wch: 5 }, // 1
-        { wch: 16 }, // 2
-        { wch: 17.5 }, // 3
-        { wch: 9 }, // 4
-        { wch: 9 }, // 5
-        { wch: 8 }, // 6
-        { wch: 8 }, // 7
-        { wch: 8.5 }, // 8 (H)
-        { wch: 15.5 }, // 9 (I)
-        { wch: 6 }, // 10 (J)
-        { wch: 8.5 }, // 11 (K)
-        { wch: 18 }, // 12 (L)
-      ];
-
-      worksheet["!rows"] = [];
-      worksheet["!rows"][1] = { hpt: 55 };
-      worksheet["!rows"][6] = { hpt: 54 };
-
-      worksheet["!merges"] = [
-        { s: { r: 0, c: 7 }, e: { r: 0, c: 9 } },
-        { s: { r: 1, c: 7 }, e: { r: 1, c: 9 } },
-        { s: { r: 2, c: 7 }, e: { r: 2, c: 9 } },
-        { s: { r: 3, c: 7 }, e: { r: 3, c: 9 } },
-        { s: { r: 4, c: 7 }, e: { r: 4, c: 9 } },
-        { s: { r: 6, c: 3 }, e: { r: 6, c: 4 } },
-      ];
-
-      const range = XLSX.utils.decode_range(worksheet["!ref"] || "A1:L1");
-
-      for (let R = 0; R <= range.e.r; ++R) {
-        for (let C = 0; C <= 11; ++C) {
-          const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
-
-          if (!worksheet[cellAddress]) {
-            worksheet[cellAddress] = { t: "s", v: "" };
-          }
-
-          if (R < 6) {
-            if (R === 0 && C === 7) {
-              worksheet[cellAddress].s = {
-                font: { name: "Calibri", sz: 9 },
-                alignment: { horizontal: "left", vertical: "center" },
-              };
-            } else if (R === 1 && C === 7) {
-              worksheet[cellAddress].s = {
-                font: { name: "Calibri", sz: 9, bold: false },
-                alignment: { horizontal: "center", vertical: "center", wrapText: true },
-              };
-            } else if ((R === 2 || R === 3 || R === 4) && C === 7) {
-              worksheet[cellAddress].s = {
-                font: { name: "Calibri", sz: 9 },
-                alignment: { horizontal: "center", vertical: "center" },
-              };
-            }
-          } else if (R >= 6) {
-            const fontSize = R === 6 ? 5 : 9;
-
-            worksheet[cellAddress].s = {
-              font: { name: "Calibri", sz: fontSize },
-              alignment: { vertical: "center", horizontal: "center", wrapText: true },
-              border: {
-                top: { style: "thin" },
-                bottom: { style: "thin" },
-                left: { style: "thin" },
-                right: { style: "thin" },
-              },
-            };
-          }
-        }
-      }
-
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Журнал медика");
-
-      const periodPart =
-        startDateFilter || endDateFilter
-          ? `${startDateFilter || "all"}_${endDateFilter || "all"}`
-          : toISO(new Date());
-      XLSX.writeFile(workbook, `Medical_Journal_${periodPart}.xlsx`);
+      const { downloadJournal } = await import("@/lib/inspection-export");
+      const period = startDateFilter || endDateFilter
+        ? `${startDateFilter || "all"}_${endDateFilter || "all"}`
+        : toISO(journalToday());
+      downloadJournal(stage, entries, period);
     } catch (error) {
       console.error("Ошибка при экспорте:", error);
-      setNotice("Не удалось сформировать журнал медика.");
+      setNotice(`Не удалось сформировать журнал ${stage === "medical" ? "медика" : "механика"}.`);
     } finally {
-      setExportingMedical(false);
+      setExporting(false);
       setExportProgress({ current: 0, total: 0 });
     }
   };
 
-  // Экспорт «Журнал механика» (приведен к стилю и структуре журнала медика с сохранением специфики по механике)
-  const handleExportMechanic = async () => {
-    if (exportingMechanic) return;
-
-    setExportingMechanic(true);
-    setExportProgress({ current: 0, total: 0 });
-
-    try {
-      const allInspections: any[] = [];
-      let page = 1;
-      let totalCount = 0;
-
-      do {
-        const { formatted, totalCount: fetchedTotal } = await fetchInspectionsData({
-          currentPage: page,
-          statusFilter: "Все",
-          startDateFilter,
-          endDateFilter,
-          search,
-        });
-
-        totalCount = fetchedTotal ?? 0;
-        allInspections.push(...(formatted ?? []));
-
-        const totalPagesToFetch = Math.ceil(totalCount / PAGE_SIZE) || 1;
-        setExportProgress({ current: Math.min(page, totalPagesToFetch), total: totalPagesToFetch });
-        page += 1;
-      } while (allInspections.length < totalCount);
-
-      if (allInspections.length === 0) {
-        setNotice("Нет данных для экспорта");
-        return;
-      }
-
-      const filteredInspections = allInspections.filter((item: any) => {
-        const mechanicStatus = String(item.mechanicStatus ?? "")
-          .trim()
-          .toLowerCase();
-        const fallbackStatus = String(item.status ?? "")
-          .trim()
-          .toLowerCase();
-        const status = mechanicStatus || fallbackStatus;
-        return status === "допущен" || status === "не допущен";
-      });
-
-      if (filteredInspections.length === 0) {
-        setNotice("Нет записей со статусами «Допущен» или «Не допущен» за выбранный период");
-        return;
-      }
-
-      const sortedInspections = [...filteredInspections].sort((a: any, b: any) => {
-        const dateA = new Date(a.date || a.dateTime || 0).getTime();
-        const dateB = new Date(b.date || b.dateTime || 0).getTime();
-        return dateA - dateB;
-      });
-
-      const { default: XLSX } = await import("xlsx-js-style");
-      const workbook = XLSX.utils.book_new();
-
-      const headerRow = [
-        "№ П/П",
-        "Фамилия, собственное имя, Отчество (если таковое имеется) водителя механического транспортного средства",
-        "Место работы водителя",
-        "Дата и точное время проведения предрейсового и иного осмотра водителя и ТС",
-        "",
-        "Результаты осмотра транспортного средства",
-        "кол-во проверок",
-        "Решение, принятое по результатам осмотра",
-        "Фамилия, собственное имя, отчество и подпись лица, проводившего осмотр",
-        "ПОДПИСЬ",
-        "Гос. Номер",
-        "Автомобиль",
-      ];
-
-      const rows = sortedInspections.map((item: any, index: number) => {
-        const rawDate = String(item.date ?? item.dateTime ?? "").trim();
-        const parsedDate = rawDate ? new Date(rawDate.replace(" ", "T")) : null;
-        const isValidDate = parsedDate && !Number.isNaN(parsedDate.getTime());
-
-        let datePart = "";
-        let timePart = "";
-
-        if (isValidDate) {
-          const d = String(parsedDate!.getDate()).padStart(2, "0");
-          const m = String(parsedDate!.getMonth() + 1).padStart(2, "0");
-          const y = parsedDate!.getFullYear();
-          datePart = `${d}.${m}.${y}`;
-
-          const hh = String(parsedDate!.getHours()).padStart(2, "0");
-          const mm = String(parsedDate!.getMinutes()).padStart(2, "0");
-          timePart = `${hh}:${mm}`;
-        } else {
-          datePart = rawDate.split(/[ T]/)[0]?.replace(/,/g, "") || "";
-          timePart = rawDate.split(/[ T]/)[1]?.slice(0, 5) || "";
-        }
-
-        const mechanicStatus = item.mechanicStatus ?? item.status ?? "";
-        const mechanicResult =
-          item.mechanicResult ?? item.mechanicIssues ?? item.mechanicInspectionResult ?? "Исправно";
-        const examiner = item.mechanic && item.mechanic !== "—" ? item.mechanic : "Механик";
-        const carNumber = item.car?.number ?? item.carNumber ?? item.govNumber ?? "";
-        const carBrand = item.car?.brand ?? item.carBrand ?? item.brand ?? "";
-
-        return [
-          index + 1,
-          item.driver ?? "",
-          item.customer ?? "",
-          datePart,
-          timePart,
-          mechanicResult,
-          1,
-          mechanicStatus,
-          examiner,
-          "",
-          carNumber,
-          carBrand,
-        ];
-      });
-
-      const emptyRow = ["", "", "", "", "", "", "", "", "", "", "", ""];
-
-      const appRow = [...emptyRow];
-      appRow[7] = "Приложение";
-
-      const titleRow = [...emptyRow];
-      titleRow[7] = "Журнал проведения предрейсовых и иных осмотров водителей и транспортных средств";
-
-      const formRow = [...emptyRow];
-      formRow[7] = "Форма";
-
-      const startRowData = [...emptyRow];
-      startRowData[7] = 'Начат "___" ____________ 2026г.';
-
-      const endRowData = [...emptyRow];
-      endRowData[7] = 'Окончен "___" ____________ 2026г.';
-
-      const wsData = [appRow, titleRow, formRow, startRowData, endRowData, [], headerRow, ...rows];
-
-      const worksheet = XLSX.utils.aoa_to_sheet(wsData);
-
-      worksheet["!cols"] = [
-        { wch: 5 }, // 1
-        { wch: 16 }, // 2
-        { wch: 17.5 }, // 3
-        { wch: 9 }, // 4
-        { wch: 9 }, // 5
-        { wch: 14 }, // 6
-        { wch: 8 }, // 7
-        { wch: 8.5 }, // 8 (H)
-        { wch: 15.5 }, // 9 (I)
-        { wch: 6 }, // 10 (J)
-        { wch: 8.5 }, // 11 (K)
-        { wch: 18 }, // 12 (L)
-      ];
-
-      worksheet["!rows"] = [];
-      worksheet["!rows"][1] = { hpt: 55 };
-      worksheet["!rows"][6] = { hpt: 54 };
-
-      worksheet["!merges"] = [
-        { s: { r: 0, c: 7 }, e: { r: 0, c: 9 } },
-        { s: { r: 1, c: 7 }, e: { r: 1, c: 9 } },
-        { s: { r: 2, c: 7 }, e: { r: 2, c: 9 } },
-        { s: { r: 3, c: 7 }, e: { r: 3, c: 9 } },
-        { s: { r: 4, c: 7 }, e: { r: 4, c: 9 } },
-        { s: { r: 6, c: 3 }, e: { r: 6, c: 4 } },
-      ];
-
-      const range = XLSX.utils.decode_range(worksheet["!ref"] || "A1:L1");
-
-      for (let R = 0; R <= range.e.r; ++R) {
-        for (let C = 0; C <= 11; ++C) {
-          const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
-
-          if (!worksheet[cellAddress]) {
-            worksheet[cellAddress] = { t: "s", v: "" };
-          }
-
-          if (R < 6) {
-            if (R === 0 && C === 7) {
-              worksheet[cellAddress].s = {
-                font: { name: "Calibri", sz: 9 },
-                alignment: { horizontal: "left", vertical: "center" },
-              };
-            } else if (R === 1 && C === 7) {
-              worksheet[cellAddress].s = {
-                font: { name: "Calibri", sz: 9, bold: false },
-                alignment: { horizontal: "center", vertical: "center", wrapText: true },
-              };
-            } else if ((R === 2 || R === 3 || R === 4) && C === 7) {
-              worksheet[cellAddress].s = {
-                font: { name: "Calibri", sz: 9 },
-                alignment: { horizontal: "center", vertical: "center" },
-              };
-            }
-          } else if (R >= 6) {
-            const fontSize = R === 6 ? 5 : 9;
-
-            worksheet[cellAddress].s = {
-              font: { name: "Calibri", sz: fontSize },
-              alignment: { vertical: "center", horizontal: "center", wrapText: true },
-              border: {
-                top: { style: "thin" },
-                bottom: { style: "thin" },
-                left: { style: "thin" },
-                right: { style: "thin" },
-              },
-            };
-          }
-        }
-      }
-
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Журнал механика");
-
-      const periodPart =
-        startDateFilter || endDateFilter
-          ? `${startDateFilter || "all"}_${endDateFilter || "all"}`
-          : toISO(new Date());
-      XLSX.writeFile(workbook, `Mechanic_Journal_${periodPart}.xlsx`);
-    } catch (error) {
-      console.error("Ошибка при экспорте:", error);
-      setNotice("Не удалось сформировать журнал механика.");
-    } finally {
-      setExportingMechanic(false);
-      setExportProgress({ current: 0, total: 0 });
-    }
-  };
+  const handleExportMedical = () => handleExport("medical");
+  const handleExportMechanic = () => handleExport("mechanic");
 
   const active = failed ? undefined : inspections.find((i) => i.docId === opened);
-  const exporting = exportingMedical || exportingMechanic;
   const labels = [
     ["Все", "Всего"],
     ["Допущен", "Допущены"],
@@ -811,7 +377,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                     type="button"
                     onClick={() => {
                       if (!startPickerOpen)
-                        setStartCursor(startDateFilter ? fromISO(startDateFilter) : new Date());
+                        setStartCursor(startDateFilter ? fromISO(startDateFilter) : journalToday());
                       setStartPickerOpen((o) => !o);
                     }}
                     className={`w-full sm:w-auto flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors hover:bg-slate-100 border border-slate-200 ${
@@ -900,7 +466,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                   <button
                     type="button"
                     onClick={() => {
-                      if (!endPickerOpen) setEndCursor(endDateFilter ? fromISO(endDateFilter) : new Date());
+                      if (!endPickerOpen) setEndCursor(endDateFilter ? fromISO(endDateFilter) : journalToday());
                       setEndPickerOpen((o) => !o);
                     }}
                     className={`w-full sm:w-auto flex cursor-pointer items-center justify-center gap-1 rounded-lg bg-white px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors hover:bg-slate-100 border border-slate-200 ${

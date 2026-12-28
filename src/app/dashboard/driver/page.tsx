@@ -14,7 +14,7 @@ import DriverActionBlock from "./components/DriverActionBlock";
 import DriverHistory from "./components/DriverHistory";
 import DriverSidebar from "./components/DriverSidebar";
 import DriverWarnings, { DocWarning } from "./components/DriverWarnings";
-import { getDisplayStatus, getStatusDot, getStatusStyle } from "./utils";
+import { getDisplayStatus, getStatusDot } from "./utils";
 
 const parseDate = (value: any): Date | null => {
   if (!value) return null;
@@ -40,7 +40,6 @@ export default function DriverPage() {
   const [allChecks, setAllChecks] = useState<any[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [summonCheck, setSummonCheck] = useState<any>(null);
-  const [inspectionAddress, setInspectionAddress] = useState("");
   const today = useMemo(() => new Date(), []);
   const [selectedDate, setSelectedDate] = useState(today);
   const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -123,13 +122,6 @@ export default function DriverPage() {
     return unsubscribe;
   }, [driver]);
   useEffect(() => {
-    if (!driver) return;
-    const unsubscribe = DriverDashboardService.subscribeToSettings(driver.inspection_point_id, (set) =>
-      setInspectionAddress(String(set.inspection_point_address || "").trim()),
-    );
-    return unsubscribe;
-  }, [driver]);
-  useEffect(() => {
     const target = iso(selectedDate);
     const selected = allChecks
       .filter((check) => iso(new Date(check.requested_at || check.created_at)) === target)
@@ -151,7 +143,9 @@ export default function DriverPage() {
         maxTime = date.getTime();
         latest = check;
       }
-      if (check.summon === true && !check.summon_acknowledged) summon = check;
+      if (!summon && check.overall_status === "Явиться" && check.summon && !check.summon_acknowledged) {
+        summon = check;
+      }
     }
     setSelectedDateChecks(selected);
     setMonthChecks(counts);
@@ -250,7 +244,7 @@ export default function DriverPage() {
                 Вас вызывают на пункт предрейсового осмотра
               </p>
               <p className="mt-0.5 text-xs leading-5 text-amber-700">
-                {getDisplayStatus("Явиться", inspectionAddress)}
+                {getDisplayStatus(summonCheck)}
               </p>
               <button
                 onClick={() => handleAcknowledgeSummon(summonCheck.id)}
@@ -282,9 +276,6 @@ export default function DriverPage() {
             {sameDay(selectedDate, today) && (
               <DriverActionBlock
                 latestCheck={latestCheck}
-                inspectionAddress={inspectionAddress}
-                getDisplayStatus={getDisplayStatus}
-                getStatusStyle={getStatusStyle}
                 hasExpiredDocs={hasExpiredDocs}
                 timeRemaining={timeRemaining}
                 isSubmitting={isSubmitting}
@@ -296,7 +287,6 @@ export default function DriverPage() {
               hasMedical={hasMedical}
               hasMechanic={hasMechanic}
               selectedLabel={selectedLabel}
-              getDisplayStatus={getDisplayStatus}
               statusDot={getStatusDot}
               dateTime={dateTime}
               time={time}

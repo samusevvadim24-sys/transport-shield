@@ -1,20 +1,19 @@
 import { Clock } from "lucide-react";
+import { getDisplayStatus, type DriverCheckStatus } from "../utils";
 
 interface Props {
-  checks: {
+  checks: (DriverCheckStatus & {
     id?: number | string;
     created_at?: string;
     requested_at?: string;
     medical_date?: string;
     mechanic_date?: string;
-    overall_status?: string;
     medical_status?: string;
     mechanic_status?: string;
-  }[];
+  })[];
   hasMedical: boolean;
   hasMechanic: boolean;
   selectedLabel: string;
-  getDisplayStatus: (status?: string, address?: string) => string;
   getStatusStyle?: (status?: string) => string;
   statusDot: (status?: string) => string;
   dateTime: (v?: string) => string;
@@ -37,7 +36,6 @@ export default function DriverHistory({
   hasMedical,
   hasMechanic,
   selectedLabel,
-  getDisplayStatus,
   getStatusStyle,
   statusDot,
   dateTime,
@@ -60,7 +58,7 @@ export default function DriverHistory({
                 <span
                   className={`max-w-[68%] rounded-full border px-2 py-0.5 text-right text-xs font-semibold leading-4 ${getStatusStyle?.(check.overall_status) || fallbackStyle(check.overall_status)}`}
                 >
-                  {getDisplayStatus(check.overall_status)}
+                  {getDisplayStatus(check)}
                 </span>
               </div>
               <div

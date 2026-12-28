@@ -1,18 +1,82 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { supabase } from "@/lib/supabase";
 import { INSPECTION_BASE_SELECT, formatInspectionItem } from "@/lib/inspection-format";
+import { filterPeriod, journalFilter, journalPeriod, type JournalEntry, type JournalStage } from "@/lib/inspection-journal";
 
 export { formatInspectionItem };
 
 export const PAGE_SIZE = 30;
 
-function dates(a:string,b:string){ let startIso=null,endIso=null; if(a){const[y,m,d]=a.split("-").map(Number);startIso=new Date(y,m-1,d).toISOString();} if(b){const[y,m,d]=b.split("-").map(Number);endIso=new Date(y,m-1,d+1).toISOString();} return{startIso,endIso}; }
-function journal(q:any,status:string,startIso:string|null,endIso:string|null){ const range=(query:any,column:string)=>{ if(startIso)query=query.gte(column,startIso); if(endIso)query=query.lt(column,endIso); return query; }; if(["Допущен","Не допущен","Явиться"].includes(status))return range(q.eq("overall_status",status),"completed_at"); if(status==="Ожидание")return range(q.eq("overall_status",status),"requested_at"); if(status==="Аннулирован")return range(q.eq("overall_status",status),"annulled_at"); if(status!=="Все")return q.eq("overall_status",status); if(startIso&&endIso)return q.or(`and(completed_at.gte."${startIso}",completed_at.lt."${endIso}"),and(overall_status.eq.Ожидание,requested_at.gte."${startIso}",requested_at.lt."${endIso}"),and(overall_status.eq.Аннулирован,annulled_at.gte."${startIso}",annulled_at.lt."${endIso}")`); if(startIso)return q.or(`completed_at.gte."${startIso}",and(overall_status.eq.Ожидание,requested_at.gte."${startIso}"),and(overall_status.eq.Аннулирован,annulled_at.gte."${startIso}")`); if(endIso)return q.or(`completed_at.lt."${endIso}",and(overall_status.eq.Ожидание,requested_at.lt."${endIso}"),and(overall_status.eq.Аннулирован,annulled_at.lt."${endIso}")`); return q; }
-function searchFilter(q:any,s:string){if(!s.trim())return q;const x=s.trim();return q.not("drivers","is",null).or(`name.ilike.%${x}%,car_number.ilike.%${x}%,driver_id.ilike.%${x}%,license_number.ilike.%${x}%`,{foreignTable:"drivers"});}
+type JournalFilters = { startDateFilter: string; endDateFilter: string; search: string };
 
-export async function fetchInspectionsData({currentPage,statusFilter,startDateFilter,endDateFilter,search}:{currentPage:number;statusFilter:string;startDateFilter:string;endDateFilter:string;search:string}){const {startIso,endIso}=dates(startDateFilter,endDateFilter);let q=supabase.from("inspections").select(INSPECTION_BASE_SELECT,{count:"exact"});q=journal(q,statusFilter,startIso,endIso);q=searchFilter(q,search).order("completed_at",{ascending:false,nullsFirst:true}).order("created_at",{ascending:false}).range((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE-1);const{data,error,count}=await q;if(error)throw error;return{formatted:(data||[]).map(formatInspectionItem),totalCount:count??0};}
+function driverSearch(search: string) {
+  const text = search.trim();
+  return `name.ilike.%${text}%,car_number.ilike.%${text}%,driver_id.ilike.%${text}%,license_number.ilike.%${text}%`;
+}
 
-export async function fetchStatusCounts({startDateFilter,endDateFilter,search}:{startDateFilter:string;endDateFilter:string;search:string}){const{startIso,endIso}=dates(startDateFilter,endDateFilter);const empty={"Все":0,"Допущен":0,"Ожидание":0,"Не допущен":0,"Явиться":0,"Аннулирован":0};let ids:null|(string|number)[]=null;if(search.trim()){const{data,error}=await supabase.from("drivers").select("id").or(`name.ilike.%${search.trim()}%,car_number.ilike.%${search.trim()}%,driver_id.ilike.%${search.trim()}%,license_number.ilike.%${search.trim()}%`);if(error)return{...empty};ids=(data||[]).map((x:any)=>x.id);if(!ids.length)return{...empty};}const get=async(s:string|null)=>{let q=supabase.from("inspections").select("id",{count:"exact",head:true});q=journal(q,s??"Все",startIso,endIso);if(ids)q=q.in("driver_id",ids);const{count}=await q;return count??0;};const[a,b,c,d,e,f]=await Promise.all([get(null),get("Допущен"),get("Ожидание"),get("Не допущен"),get("Явиться"),get("Аннулирован")]);return{"Все":a,"Допущен":b,"Ожидание":c,"Не допущен":d,"Явиться":e,"Аннулирован":f};}
+function inspectionQuery(search: string) {
+  const query = supabase.from("inspections").select(INSPECTION_BASE_SELECT, { count: "exact" });
+  return search.trim()
+    ? query.not("drivers", "is", null).or(driverSearch(search), { referencedTable: "drivers" })
+    : query;
+}
+
+export async function fetchInspectionsData({
+  currentPage, statusFilter, startDateFilter, endDateFilter, search,
+}: JournalFilters & { currentPage: number; statusFilter: string }) {
+  const period = journalPeriod(startDateFilter, endDateFilter);
+  const { data, error, count } = await journalFilter(inspectionQuery(search), statusFilter, period)
+    .order("completed_at", { ascending: false, nullsFirst: true })
+    .order("created_at", { ascending: false })
+    .range((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE - 1);
+  if (error) throw error;
+  return { formatted: (data ?? []).map(formatInspectionItem), totalCount: count ?? 0 };
+}
+
+export async function fetchStatusCounts({ startDateFilter, endDateFilter, search }: JournalFilters) {
+  const period = journalPeriod(startDateFilter, endDateFilter);
+  const counts = { Все: 0, Допущен: 0, Ожидание: 0, "Не допущен": 0, Явиться: 0, Аннулирован: 0 };
+  let ids: (string | number)[] | null = null;
+  if (search.trim()) {
+    const { data, error } = await supabase.from("drivers").select("id").or(driverSearch(search));
+    if (error || !data?.length) return counts;
+    ids = data.map((row) => row.id);
+  }
+  const statuses = Object.keys(counts) as (keyof typeof counts)[];
+  await Promise.all(statuses.map(async (status) => {
+    const query = supabase.from("inspections").select("id", { count: "exact", head: true });
+    if (ids) query.in("driver_id", ids);
+    const { count } = await journalFilter(query, status, period);
+    counts[status] = count ?? 0;
+  }));
+  return counts;
+}
+
+export async function fetchJournalExport(
+  stage: JournalStage,
+  { startDateFilter, endDateFilter, search }: JournalFilters,
+  onProgress: (progress: { current: number; total: number }) => void,
+): Promise<JournalEntry[]> {
+  // Stages of a single inspection can be completed on different days.
+  const dateColumn = `${stage}_date` as const;
+  const period = journalPeriod(startDateFilter, endDateFilter);
+  const entries: JournalEntry[] = [];
+  let total = 0;
+  do {
+    const query = inspectionQuery(search).in(`${stage}_status`, ["Допущен", "Не допущен"]);
+    const { data, error, count } = await filterPeriod(query, dateColumn, period)
+      .order(dateColumn, { ascending: true, nullsFirst: false })
+      .order("id", { ascending: true })
+      .range(entries.length, entries.length + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data?.length) break;
+    for (const row of data) {
+      entries.push({ ...formatInspectionItem(row), performedAt: row[dateColumn] ?? null });
+    }
+    total = count ?? entries.length;
+    onProgress({ current: Math.ceil(entries.length / PAGE_SIZE), total: Math.ceil(total / PAGE_SIZE) });
+  } while (entries.length < total);
+  return entries;
+}
 
 export async function fetchSingleInspection(id:string|number){const{data,error}=await supabase.from("inspections").select(INSPECTION_BASE_SELECT).eq("id",id).maybeSingle();return error||!data?null:formatInspectionItem(data);}
 

@@ -10,6 +10,7 @@ import { CheckRow } from "../../admin/components/ui/CheckRow";
 import { CheckCard } from "../../admin/components/ui/CheckCard";
 import InspectionResultModal from "../../admin/components/ui/InspectionResultModal";
 import { supabase } from "@/lib/supabase";
+import { journalToday } from "@/lib/inspection-journal";
 import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
   toISO,
@@ -66,9 +67,9 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
   const [endPickerOpen, setEndPickerOpen] = useState(false);
 
   const [startCursor, setStartCursor] = useState(() =>
-    startDateFilter ? fromISO(startDateFilter) : new Date(),
+    startDateFilter ? fromISO(startDateFilter) : journalToday(),
   );
-  const [endCursor, setEndCursor] = useState(() => (endDateFilter ? fromISO(endDateFilter) : new Date()));
+  const [endCursor, setEndCursor] = useState(() => (endDateFilter ? fromISO(endDateFilter) : journalToday()));
 
   const startPickerRef = useRef<HTMLDivElement>(null);
   const endPickerRef = useRef<HTMLDivElement>(null);
@@ -94,7 +95,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
 
   const selectedStartDate = startDateFilter ? fromISO(startDateFilter) : null;
   const selectedEndDate = endDateFilter ? fromISO(endDateFilter) : null;
-  const todayDateObj = new Date();
+  const todayDateObj = journalToday();
 
   function resetFilters() {
     setQuery("");
@@ -110,11 +111,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
   }
 
   const handleSelectToday = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    const todayStr = `${year}-${month}-${day}`;
+    const todayStr = toISO(journalToday());
 
     setStartDateFilter(todayStr);
     setEndDateFilter(todayStr);
@@ -125,7 +122,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
   };
 
   const handleSelectCurrentWeek = () => {
-    const now = new Date();
+    const now = journalToday();
     const dayOfWeek = now.getDay();
     const distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 
@@ -144,7 +141,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
   };
 
   const handleSelectCurrentMonth = () => {
-    const now = new Date();
+    const now = journalToday();
     const year = now.getFullYear();
     const month = now.getMonth();
 
@@ -289,7 +286,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
                     type="button"
                     onClick={() => {
                       if (!startPickerOpen)
-                        setStartCursor(startDateFilter ? fromISO(startDateFilter) : new Date());
+                        setStartCursor(startDateFilter ? fromISO(startDateFilter) : journalToday());
                       setStartPickerOpen((o) => !o);
                     }}
                     className={`w-full sm:w-auto flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors hover:bg-slate-100 border border-slate-200 ${
@@ -378,7 +375,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
                   <button
                     type="button"
                     onClick={() => {
-                      if (!endPickerOpen) setEndCursor(endDateFilter ? fromISO(endDateFilter) : new Date());
+                      if (!endPickerOpen) setEndCursor(endDateFilter ? fromISO(endDateFilter) : journalToday());
                       setEndPickerOpen((o) => !o);
                     }}
                     className={`w-full sm:w-auto flex cursor-pointer items-center justify-center gap-1 rounded-lg bg-white px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors hover:bg-slate-100 border border-slate-200 ${

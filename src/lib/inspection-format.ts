@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Inspection } from "@/types/database.types";
+import { journalTimestamp } from "./inspection-journal";
 
 export const INSPECTION_BASE_SELECT = `*, drivers!inspections_driver_id_fkey (id,driver_id,name,license_number,license_expiry,medical_expiry,tech_inspection_expiry,car_brand,car_number,inspection_scope,is_blacklisted,inspection_point_id,customers(name)), medical_examiner:users!inspections_medical_examiner_id_fkey(id,login,surname), mechanic_examiner:users!inspections_mechanic_examiner_id_fkey(id,login,surname)`;
 
@@ -18,12 +19,10 @@ const examinerName = (stored: any, user: any, fallback: string) => {
 };
 
 export const formatInspectionItem = (item: any): Inspection => {
-  const fmt = (v: any, year = false) =>
-    v
-      ? new Date(v).toLocaleDateString("ru-RU", year ? { day: "2-digit", month: "2-digit", year: "numeric" } : { day: "2-digit", month: "2-digit" }) +
-        ", " +
-        new Date(v).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
-      : "—";
+  const fmt = (value: string | null, year = false) => {
+    const stamp = journalTimestamp(value, year);
+    return stamp ? `${stamp.date}, ${stamp.time}` : "—";
+  };
   const medDone = !!item.medical_date && ["Допущен", "Не допущен"].includes(item.medical_status);
   const mechDone = !!item.mechanic_date && ["Допущен", "Не допущен"].includes(item.mechanic_status);
   return {

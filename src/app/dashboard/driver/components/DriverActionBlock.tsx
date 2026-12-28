@@ -1,16 +1,12 @@
 import { CheckCircle2, Clock, MapPin } from "lucide-react";
 import { InspectionWait } from "../../InspectionWait";
+import { getDisplayStatus, type DriverCheckStatus } from "../utils";
 
 interface Props {
-  latestCheck: {
-    overall_status?: string;
+  latestCheck: (DriverCheckStatus & {
     requested_at?: string;
     created_at?: string;
-    inspection_points?: { name?: string; address?: string } | null;
-  } | null;
-  inspectionAddress: string;
-  getDisplayStatus: (status?: string, address?: string) => string;
-  getStatusStyle: (status?: string) => string;
+  }) | null;
   hasExpiredDocs: boolean;
   timeRemaining: number | null;
   isSubmitting: boolean;
@@ -19,8 +15,6 @@ interface Props {
 
 export default function DriverActionBlock({
   latestCheck,
-  inspectionAddress,
-  getDisplayStatus,
   hasExpiredDocs,
   timeRemaining,
   isSubmitting,
@@ -28,7 +22,6 @@ export default function DriverActionBlock({
 }: Props) {
   const status = latestCheck?.overall_status;
   const waiting = status === "Ожидание";
-  const summoned = status === "Явиться";
   const hasCooldown = timeRemaining !== null && timeRemaining > 0;
   const completed = status === "Допущен" || status === "Не допущен";
   const showResult = completed && hasCooldown;
@@ -65,9 +58,9 @@ export default function DriverActionBlock({
             <InspectionWait since={latestCheck?.requested_at || latestCheck?.created_at} />
           </span>
         </div>
-      ) : summoned ? (
+      ) : latestCheck?.overall_status === "Явиться" ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium leading-5 text-amber-800">
-          {getDisplayStatus(status, inspectionAddress)}
+          {getDisplayStatus(latestCheck)}
         </div>
       ) : hasCooldown ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-center">
