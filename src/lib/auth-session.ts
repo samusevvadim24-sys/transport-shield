@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { NextRequest } from 'next/server';
 
 export const SESSION_COOKIE = 'ts_auth_session';
-export const SESSION_TTL_SECONDS = 60 * 60 * 8;
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 export type AuthRole = 'admin' | 'customer' | 'driver' | 'medic' | 'mechanic';
 
@@ -55,7 +55,8 @@ export async function revokeServerSession(token: string) {
 export async function getSessionFromToken(token: string): Promise<AuthSession | null> {
   if (!token) return null;
   const { data, error } = await getServerSupabase().rpc('get_auth_session', { p_token_hash: hashSessionToken(token) });
-  if (error || !data?.length) return null;
+  if (error) throw new Error(`Не удалось проверить серверную сессию: ${error.message}`);
+  if (!data?.length) return null;
   const row = data[0] as AuthSessionRow;
   const exp = Math.floor(new Date(row.expires_at).getTime() / 1000);
   if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return null;

@@ -1,7 +1,7 @@
 "use client";
 
 import { APP_NAME } from "@/lib/brand";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Moon, RotateCcw, Search, Sun, X } from "lucide-react";
 
 const themeKey = "ts:appearance";
@@ -64,6 +64,24 @@ export function Appearance() {
     </div>
   );
 }
+export function LogoutButton({ logout, className, children }: {
+  logout: () => void | Promise<void>;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <>
+    <button type="button" className={className} disabled={busy} aria-busy={busy} onClick={async () => {
+      setBusy(true);
+      setError("");
+      try { await logout(); }
+      catch (error) { setError(error instanceof Error ? error.message : "Не удалось выйти. Повторите попытку."); }
+      finally { setBusy(false); }
+    }}>{busy ? "Выход…" : children ?? "Выйти"}</button>
+    {error && <p className="logout-error" role="alert">{error}</p>}
+  </>;
+}
 export function Topbar({
   children,
   menu,
@@ -73,7 +91,7 @@ export function Topbar({
   children?: ReactNode;
   menu?: ReactNode;
   account: string;
-  logout: () => void;
+  logout: () => void | Promise<void>;
 }) {
   const profile = useRef<HTMLDetailsElement>(null);
   return (
@@ -93,7 +111,9 @@ export function Topbar({
               if (e.key === "Escape" && profile.current) profile.current.open = false;
             }}
             onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+              // Touch browsers can blur the summary without focusing the
+              // tapped button. Outside pointerdown is handled by Desk.
+              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
             }}
           >
             <summary aria-label={`Профиль: ${account}`}>
@@ -110,10 +130,10 @@ export function Topbar({
             </summary>
             <div>
               <strong>{account}</strong>
-              <button onClick={logout}>
+              <LogoutButton logout={logout}>
                 <LogOut size={18} />
                 Выйти
-              </button>
+              </LogoutButton>
             </div>
           </details>
         </div>

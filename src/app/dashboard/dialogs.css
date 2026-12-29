@@ -110,6 +110,8 @@
   font-weight: 670;
   font-size: 13.5px;
   line-height: 1.25;
+  white-space: nowrap;
+  min-width: min-content;
 }
 .modal-foot button:last-child {
   background: var(--ink);

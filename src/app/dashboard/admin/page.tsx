@@ -33,6 +33,7 @@ export default function AdminDashboardPage(): JSX.Element {
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [account, setAccount] = useState("Администратор");
   const [loading, setLoading] = useState(true);
+  const [sessionFailed, setSessionFailed] = useState(false);
   const [inspectionPointAddress, setInspectionPointAddress] = useState("");
   const [inspectionPointName, setInspectionPointName] = useState("");
 
@@ -46,6 +47,8 @@ export default function AdminDashboardPage(): JSX.Element {
       }
       setAccount(session.login || "Администратор");
       setLoading(false);
+    }).catch(() => {
+      if (active) setSessionFailed(true);
     });
     return () => {
       active = false;
@@ -120,9 +123,11 @@ export default function AdminDashboardPage(): JSX.Element {
 
   const logout = async () => {
     await AuthService.logout();
-    router.push("/login");
+    router.replace("/login");
   };
 
+  if (sessionFailed) return <div className="wait whole" role="alert">Не удалось проверить сессию.
+    <button className="pill" onClick={() => window.location.reload()}>Повторить</button></div>;
   if (loading) return <Wait full>Проверка доступа…</Wait>;
   return (
     <>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthService } from "@/services/auth.service";
 import { DriverDashboardService, type DriverCheck, type DriverData } from "@/services/driver-dashboard.service";
-import { Wait } from "../Desk";
+import { Wait, LogoutButton } from "../Desk";
 import DriverHeader from "./components/DriverHeader";
 import DriverCalendar from "./components/DriverCalendar";
 import DriverActionBlock from "./components/DriverActionBlock";
@@ -175,9 +175,9 @@ export default function DriverPage() {
       <div role="alert" className="wait whole">
         <h2>Водитель не найден</h2>
         <p>Уточните данные у администратора пункта.</p>
-        <button onClick={handleLogout} className="pill solid">
+        <LogoutButton logout={handleLogout} className="pill solid">
           Вернуться к входу
-        </button>
+        </LogoutButton>
       </div>
     );
   return (

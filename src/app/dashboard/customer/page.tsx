@@ -7,7 +7,7 @@ import { AuthService } from "@/services/auth.service";
 import { CustomerDashboardService, type CustomerDriver } from "@/services/customer-dashboard.service";
 import { formatMonthLabel, isSameDay, toISO } from "@/app/utils/dates";
 import { Modal } from "../Modal";
-import { Wait, Topbar } from "../Desk";
+import { Wait, Topbar, LogoutButton } from "../Desk";
 import { useMinskToday } from "../useMinskToday";
 import CustomerSidebar from "./components/CustomerSidebar";
 import CustomerDriversGrid from "./components/CustomerDriversGrid";
@@ -40,7 +40,7 @@ export default function CustomerPage() {
   }, [router]);
   if (failed) return <div role="alert" className="wait whole">Не удалось загрузить профиль заказчика.
     <button className="pill" onClick={() => window.location.reload()}>Повторить</button>
-    <button className="pill" onClick={async () => { await AuthService.logout(); router.replace("/login"); }}>Выйти</button></div>;
+    <LogoutButton className="pill" logout={async () => { await AuthService.logout(); router.replace("/login"); }} /></div>;
   if (!customer) return <Wait full>Загрузка кабинета заказчика…</Wait>;
   return <Dashboard key={customer.id} customer={customer} />;
 }
@@ -65,7 +65,7 @@ function Dashboard({ customer }: { customer: Customer }) {
   const operations = { monthLabel, transactions: history.data, failed: history.failed, retry: history.reload };
   const logout = async () => {
     await AuthService.logout();
-    router.push("/login");
+    router.replace("/login");
   };
   return (
     <div className="personal">
@@ -108,9 +108,9 @@ function Dashboard({ customer }: { customer: Customer }) {
                 <span className="ml-auto rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500">{history.data?.length ?? "—"}</span>
               </button>
             </div>
-            <button onClick={logout} className="mt-auto flex w-full gap-3 rounded-xl p-3 pt-6 font-semibold text-red-600 hover:bg-red-50">
+            <LogoutButton logout={logout} className="mt-auto flex w-full gap-3 rounded-xl p-3 pt-6 font-semibold text-red-600 hover:bg-red-50">
               <LogOut size={18} /> Выйти
-            </button>
+            </LogoutButton>
           </aside>
         </div>
       )}

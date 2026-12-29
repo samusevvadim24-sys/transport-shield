@@ -223,6 +223,12 @@
   width: 100%;
   padding: 12px;
 }
+.logout-error {
+  color: var(--red);
+  padding: 8px 12px;
+  font-size: 13px;
+  white-space: normal;
+}
 .admin,
 .personal main {
   padding-top: clamp(26px, 3vw, 56px);
@@ -324,6 +330,8 @@
   font-weight: 650;
   max-width: 100%;
   font-size: 13.5px;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 select.pill {
   max-width: min(245px, 100%);

@@ -5,7 +5,7 @@ import { useState, useEffect, JSX } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardCheck, Users, Building2, MapPin } from "lucide-react";
 import { AuthService } from "@/services/auth.service";
-import { Topbar, Wait } from "../Desk";
+import { Topbar, Wait, LogoutButton } from "../Desk";
 import dynamic from "next/dynamic";
 import Viewport from "../admin/components/ui/Viewport";
 import EmployeeChecksTab from "./components/EmployeeChecksTab";
@@ -132,7 +132,7 @@ export default function EmployeeDashboardPage(): JSX.Element {
     <div className="wait whole" role="alert">
       {profileError || "Пункт осмотра недоступен"}
       <button className="pill" onClick={() => window.location.reload()}>Повторить</button>
-      <button className="pill" onClick={logout}>Выйти</button>
+      <LogoutButton className="pill" logout={logout} />
     </div>
   );
   const roleLabel = role === "medic" ? "Медик" : "Механик";

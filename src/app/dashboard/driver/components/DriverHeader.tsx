@@ -6,7 +6,7 @@ export default function DriverHeader({
   name,
 }: {
   onMenuOpen: () => void;
-  onLogout: () => void;
+  onLogout: () => void | Promise<void>;
   name: string;
 }) {
   return (

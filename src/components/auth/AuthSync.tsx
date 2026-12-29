@@ -12,24 +12,42 @@ export default function AuthSync() {
     const isDashboard = pathname.startsWith("/dashboard/");
     if (!isDashboard && pathname !== "/" && pathname !== "/login") return;
 
-    // Login and logout already navigate after the server changes the cookie.
-    // Discard the old route check instead of starting a competing navigation.
     let current = true;
-    const invalidate = () => { current = false; };
+    let checking = false;
+    let revision = 0;
+    // Login/logout navigate themselves. Discard older checks, including ones
+    // started before the cookie changed, without a competing navigation.
+    const invalidate = () => { revision++; };
+    const check = () => {
+      if (checking || document.visibilityState === "hidden") return;
+      checking = true;
+      const request = ++revision;
+      void AuthService.getServerSession().then((session) => {
+        if (!current || request !== revision) return;
+        const dashboard = getDashboardPath(session?.role);
+        if (!dashboard) {
+          if (isDashboard) router.replace("/login");
+        } else if (pathname !== dashboard && !pathname.startsWith(`${dashboard}/`)) {
+          router.replace(dashboard);
+        }
+      }).catch(() => {
+        // Keep the current route and cookie during temporary connection errors.
+      }).finally(() => { checking = false; });
+    };
     window.addEventListener(AUTH_CHANGE_EVENT, invalidate);
-    void AuthService.getServerSession().then((session) => {
-      if (!current) return;
-      const dashboard = getDashboardPath(session?.role);
-      if (!dashboard) {
-        if (isDashboard) router.replace("/login");
-      } else if (pathname !== dashboard && !pathname.startsWith(`${dashboard}/`)) {
-        router.replace(dashboard);
-      }
-    });
+    window.addEventListener("focus", check);
+    window.addEventListener("pageshow", check);
+    window.addEventListener("online", check);
+    document.addEventListener("visibilitychange", check);
+    check();
 
     return () => {
-      invalidate();
+      current = false;
       window.removeEventListener(AUTH_CHANGE_EVENT, invalidate);
+      window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", check);
+      window.removeEventListener("online", check);
+      document.removeEventListener("visibilitychange", check);
     };
   }, [pathname, router]);
 

@@ -55,6 +55,124 @@ test("Вход: при смене сессии старый ответ не ин
   assert.deepEqual(redirects, []);
 });
 
+test("Профиль: touch-потеря фокуса без нового элемента не скрывает кнопку выхода до click", async (t) => {
+  const { Topbar } = load("@/app/dashboard/Desk");
+  let exits = 0;
+  await render(t, h(Topbar, { account: "Тест", logout: () => { exits++; } }));
+  const profile = $(".profile");
+  profile.open = true;
+  await act(async () => $(".profile summary").dispatchEvent(new window.FocusEvent("focusout", {
+    bubbles: true, relatedTarget: null,
+  })));
+  assert.equal(profile.open, true);
+  await click(".profile button");
+  assert.equal(exits, 1);
+});
+
+test("Профиль: переход фокуса наружу и Escape по-прежнему закрывают меню", async (t) => {
+  const { Topbar } = load("@/app/dashboard/Desk");
+  await render(t, h(Topbar, { account: "Тест", logout: () => undefined }));
+  const profile = $(".profile");
+  profile.open = true;
+  await act(async () => $(".profile summary").dispatchEvent(new window.FocusEvent("focusout", {
+    bubbles: true, relatedTarget: $(".appearance button"),
+  })));
+  assert.equal(profile.open, false);
+  profile.open = true;
+  await act(async () => profile.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  assert.equal(profile.open, false);
+});
+
+test("Выход: ошибка сети видна пользователю, повторное нажатие доступно после завершения запроса", async (t) => {
+  const { Topbar } = load("@/app/dashboard/Desk");
+  const pending = Promise.withResolvers();
+  const logout = t.mock.fn(() => pending.promise);
+  await render(t, h(Topbar, { account: "Тест", logout }));
+  await click(".profile button");
+  assert.equal($(".profile button").disabled, true);
+  await click(".profile button");
+  assert.equal(logout.mock.callCount(), 1);
+  await act(async () => pending.reject(new Error("Проверьте подключение и повторите выход")));
+  assert.match($(".profile [role=alert]").textContent, /повторите выход/);
+  assert.equal($(".profile button").disabled, false);
+});
+
+test("Сессия: временная ошибка не отправляет ко входу, восстановление сети повторяет проверку", async (t) => {
+  const { AppRouterContext } = load("next/dist/shared/lib/app-router-context.shared-runtime");
+  const { PathnameContext } = load("next/dist/shared/lib/hooks-client-context.shared-runtime");
+  const { AuthService } = load("@/services/auth.service");
+  const AuthSync = load("@/components/auth/AuthSync").default;
+  const redirects = [];
+  let online = false;
+  const reads = t.mock.method(AuthService, "getServerSession", async () => {
+    if (!online) throw new Error("Временная ошибка сети");
+    return null;
+  });
+  await render(t, h(AppRouterContext.Provider, { value: { replace: (path) => redirects.push(path) } },
+    h(PathnameContext.Provider, { value: "/dashboard/driver" }, h(AuthSync))));
+  assert.deepEqual(redirects, []);
+  online = true;
+  await act(async () => window.dispatchEvent(new window.Event("online")));
+  assert.equal(reads.mock.callCount(), 2);
+  assert.deepEqual(redirects, ["/login"]);
+});
+
+test("Сессия: возврат к странице повторяет проверку, скрытая вкладка не запускает запросы", async (t) => {
+  const { AppRouterContext } = load("next/dist/shared/lib/app-router-context.shared-runtime");
+  const { PathnameContext } = load("next/dist/shared/lib/hooks-client-context.shared-runtime");
+  const { AuthService } = load("@/services/auth.service");
+  const AuthSync = load("@/components/auth/AuthSync").default;
+  const redirects = [];
+  const reads = t.mock.method(AuthService, "getServerSession", async () => ({ id: 1, login: "test", role: "driver" }));
+  let hidden = false;
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hidden ? "hidden" : "visible" });
+  t.after(() => { delete document.visibilityState; });
+  await render(t, h(AppRouterContext.Provider, { value: { replace: (path) => redirects.push(path) } },
+    h(PathnameContext.Provider, { value: "/dashboard/driver" }, h(AuthSync))));
+  for (const event of ["focus", "pageshow", "online"]) {
+    await act(async () => window.dispatchEvent(new window.Event(event)));
+  }
+  await act(async () => document.dispatchEvent(new window.Event("visibilitychange")));
+  assert.equal(reads.mock.callCount(), 5);
+  hidden = true;
+  await act(async () => {
+    document.dispatchEvent(new window.Event("visibilitychange"));
+    window.dispatchEvent(new window.Event("focus"));
+  });
+  assert.equal(reads.mock.callCount(), 5);
+  hidden = false;
+  await act(async () => document.dispatchEvent(new window.Event("visibilitychange")));
+  assert.equal(reads.mock.callCount(), 6);
+  assert.deepEqual(redirects, []);
+});
+
+test("Сессия: одновременные события не дублируют проверку, ответ после размонтирования игнорируется", async (t) => {
+  const { AppRouterContext } = load("next/dist/shared/lib/app-router-context.shared-runtime");
+  const { PathnameContext } = load("next/dist/shared/lib/hooks-client-context.shared-runtime");
+  const { AuthService } = load("@/services/auth.service");
+  const AuthSync = load("@/components/auth/AuthSync").default;
+  const pending = Promise.withResolvers();
+  const reads = t.mock.method(AuthService, "getServerSession", () => pending.promise);
+  const redirects = [];
+  const root = createRoot($("#root"));
+  t.after(() => act(async () => root.unmount()));
+  await act(async () => root.render(h(AppRouterContext.Provider, { value: { replace: (path) => redirects.push(path) } },
+    h(PathnameContext.Provider, { value: "/dashboard/driver" }, h(AuthSync)))));
+  await act(async () => {
+    window.dispatchEvent(new window.Event("focus"));
+    window.dispatchEvent(new window.Event("online"));
+    document.dispatchEvent(new window.Event("visibilitychange"));
+  });
+  assert.equal(reads.mock.callCount(), 1);
+  await act(async () => root.render(null));
+  await act(async () => {
+    pending.resolve(null);
+    window.dispatchEvent(new window.Event("pageshow"));
+  });
+  assert.equal(reads.mock.callCount(), 1);
+  assert.deepEqual(redirects, []);
+});
+
 test("Недоступный пункт: сотрудник видит ошибку и выходит без повторных переходов на форму входа", async (t) => {
   const { AppRouterContext } = load("next/dist/shared/lib/app-router-context.shared-runtime");
   const Page = load("@/app/dashboard/employee/page").default;

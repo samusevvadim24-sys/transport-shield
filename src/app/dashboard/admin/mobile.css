@@ -80,7 +80,7 @@
     & .wait.whole { min-height: 100dvh; }
     & .touch-label { display: inline; }
 
-    /* The five status counts are always visible, including on 320px phones. */
+    /* Status counts stay visible without breaking labels or numbers. */
     & .journal .metrics {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -101,6 +101,7 @@
       font-size: 12px;
       line-height: 1.15;
       font-weight: 600;
+      overflow-wrap: normal;
     }
     & .metrics button b { grid-row: 1; grid-column: 1/-1; font-size: 19px; letter-spacing: -.035em; }
     & .metrics button:first-child { grid-template-columns: 1fr; align-self: stretch; align-items: center; }
@@ -262,7 +263,7 @@
     & .modal-content { padding-block: 16px max(22px,env(safe-area-inset-bottom)); scroll-padding-block: 12px 20px; }
     & .modal-subtitle { font-size: 14px; margin-bottom: 14px; }
     & .modal-foot { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-    & .modal-foot button { flex: 1 1 0; padding-inline: 9px; min-height: 48px; font-size: 14px; min-width: 0; }
+    & .modal-foot button { flex: 1 1 auto; padding-inline: 9px; min-height: 48px; font-size: 14px; min-width: min-content; }
     & .modal-foot button:last-child { flex-grow: 1.8; }
     & .modal-foot:has(.remove) button, & .modal:has(.driver-profile) .modal-foot button { flex-grow: 1; }
     & .modal-foot .form-error { max-height: min(80px, 17dvh); }
@@ -284,6 +285,7 @@
       margin-bottom: 12px;
       border-bottom: var(--stroke);
       border-radius: 0;
+      flex-wrap: wrap;
     }
     & .form-links button, & .preferences nav button {
       flex: 1 1 auto;
@@ -294,8 +296,9 @@
       border-radius: 12px;
       padding: 6px 5px;
       margin: 0;
-      min-width: 0;
-      white-space: normal;
+      min-width: min-content;
+      white-space: nowrap;
+      overflow-wrap: normal;
     }
     & .form-links button { background: var(--tint); }
     & .form-links button:active, & .preferences nav [aria-current] { background: var(--ink); color: var(--paper); }
@@ -397,7 +400,7 @@
     & .point-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
     & .point-list button { min-height: 52px; padding: 9px 11px; border-radius: 12px; }
     & .point-list button small { max-width: 100%; font-size: 11.5px; }
-    & .point-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    & .point-toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 7px; }
     & .point-toolbar .pill { width: 100%; min-height: 46px; padding-inline: 10px; font-size: 13px; }
     & .point-toolbar .pill:only-child { grid-column: 1 / -1; }
     & .employee-manager { margin-top: 14px; gap: 10px; }
@@ -416,6 +419,7 @@
 @media screen and (max-width: 767px) {
   .admin-space .modal:not([data-size=compact]) { border-radius: 0; width: 100%; }
   .admin-space .form-links button { font-size: clamp(11.5px, 3.25vw, 14px); }
+  .admin-space .preferences nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-space .registry .person button { min-height: 44px; }
   .admin-space .journal .metrics { grid-template-columns: 1fr 1fr; }
   .admin-space .journal .metrics button { display: flex; padding: 8px 10px; min-height: 44px; }
@@ -425,12 +429,6 @@
   .admin-space .tools { grid-template-columns: minmax(0,1fr) auto 46px; }
   .admin-space .tools .action-object { display: none; }
   .admin-space .tools .pill.solid { padding-inline: 13px; }
-}
-@media screen and (min-width: 375px) and (max-width: 767px) {
-  .admin-space .journal .metrics { grid-template-columns: .7fr 1.15fr 1.15fr; }
-  .admin-space .journal .metrics button:first-child { grid-column: 1; grid-row: 1/3; flex-direction: column; }
-  .admin-space .journal .metrics button:first-child b { font-size: 20px; margin: 0; }
-  .admin-space .journal .metrics button { padding-inline: 8px; font-size: 11.5px; }
 }
 @media screen and (max-width: 389px) {
   .admin-space .tools .query input::placeholder { font-size: 12px; }

@@ -1,23 +1,24 @@
-import { UserSession } from '@/types/database.types';
+import type { UserSession } from '@/types/database.types';
+import { getDashboardPath } from '@/lib/auth-routing';
 
 export const AUTH_CHANGE_EVENT = 'ts-auth-change';
-
-const getDashboardPath = (role: UserSession['role'] | string | undefined) => {
-  switch (role) {
-    case 'admin': return '/dashboard/admin';
-    case 'customer': return '/dashboard/customer';
-    case 'driver': return '/dashboard/driver';
-    case 'medic':
-    case 'mechanic': return '/dashboard/employee';
-    default: return null;
-  }
-};
 
 export { getDashboardPath };
 
 const emitAuthChange = () => {
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+  if (typeof window !== 'undefined') window.dispatchEvent(new window.Event(AUTH_CHANGE_EVENT));
 };
+
+function storeSession(session: UserSession | null) {
+  try {
+    // Optional legacy UI metadata, never the source of authorization.
+    if (session) window.localStorage.setItem('ts_user_session', JSON.stringify(session));
+    else window.localStorage.removeItem('ts_user_session');
+    window.localStorage.removeItem('currentUser');
+  } catch {
+    // HttpOnly cookies still work when browser storage is unavailable.
+  }
+}
 
 export const AuthService = {
   async login(loginStr: string, passwordStr: string): Promise<UserSession> {
@@ -36,10 +37,7 @@ export const AuthService = {
     if (!getDashboardPath(session.role)) throw new Error('Для пользователя не настроена роль');
 
     if (typeof window !== 'undefined') {
-      // Оставляем только безопасные метаданные сессии для legacy UI-кода.
-      // Источником истины для авторизации остаётся HttpOnly cookie/server session.
-      localStorage.setItem('ts_user_session', JSON.stringify(session));
-      localStorage.removeItem('currentUser');
+      storeSession(session);
       emitAuthChange();
     }
 
@@ -48,29 +46,35 @@ export const AuthService = {
 
   async getServerSession(): Promise<UserSession | null> {
     if (typeof window === 'undefined') return null;
-    try {
-      const response = await fetch('/api/auth/session', {
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      if (!response.ok) return null;
-      const body = await response.json() as { session?: UserSession };
-      const session = body.session;
-      return session?.id && session.login && getDashboardPath(session.role) ? session : null;
-    } catch {
-      return null;
+    const response = await fetch('/api/auth/session', {
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (response.status === 401) return null;
+    if (!response.ok) throw new Error('Не удалось проверить сессию. Повторите попытку.');
+    const body = await response.json() as { session?: UserSession };
+    const session = body.session;
+    if (!session?.id || !session.login || !getDashboardPath(session.role)) {
+      throw new Error('Получен некорректный ответ проверки сессии.');
     }
+    return session;
   },
 
   async logout() {
     if (typeof window === 'undefined') return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST', credentials: 'include', signal: controller.signal,
+      });
+      if (!response.ok) throw new Error('Logout failed');
     } catch {
-      // Cookie/session cleanup is handled by the server route.
+      throw new Error('Не удалось выйти. Проверьте подключение и повторите попытку.');
+    } finally {
+      window.clearTimeout(timeout);
     }
-    localStorage.removeItem('ts_user_session');
-    localStorage.removeItem('currentUser');
+    storeSession(null);
     emitAuthChange();
   },
 
@@ -79,8 +83,12 @@ export const AuthService = {
 
     let disposed = false;
     const notify = async () => {
-      const session = await AuthService.getServerSession();
-      if (!disposed) callback(session);
+      try {
+        const session = await AuthService.getServerSession();
+        if (!disposed) callback(session);
+      } catch {
+        // A temporary network failure is not an authentication change.
+      }
     };
 
     void notify();
