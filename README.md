@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Transport Shield
 
-## Getting Started
+Приложение для предрейсовых осмотров. Водитель подаёт заявку, медик и механик оформляют результаты, заказчик видит осмотры и движение средств. Администратор управляет пунктами, сотрудниками, договорами и журналом. Стек: Next.js App Router, React, TypeScript, Supabase PostgreSQL и Realtime.
 
-First, run the development server:
+## Запуск
+
+1. Установите Node.js 24 LTS (рекомендуется). Также поддерживаются версии ветки 22 начиная с 22.13.0 и версии новее 24. Выполните `npm ci` в корне проекта.
+2. Подготовьте отдельный проект Supabase по [инструкции для базы данных](supabase/README.md). Для входа нужны учётные записи, для проведения осмотра — действующий пункт с тарифами. Миграции не содержат рабочих данных.
+3. Скопируйте `env.example` в `.env.local` в корне проекта и заполните три переменные для одного и того же окружения:
+
+   | Переменная | Где используется |
+   | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | URL API Supabase для браузера и сервера |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Публичный ключ проекта для браузерного клиента |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Секрет сервера для сессий и серверных запросов к БД |
+
+4. Выполните `npm run dev` и откройте [http://localhost:3000](http://localhost:3000).
+
+Для рабочей сборки используйте `npm run build`, затем `npm start`. Требуется сервер Node.js. На Firebase App Hosting задайте публичные значения до сборки, а серверный ключ передайте через хранилище секретов на этапе выполнения. После изменения `NEXT_PUBLIC_*` пересоберите приложение. Не публикуйте `.env.local` и не добавляйте к серверному ключу префикс `NEXT_PUBLIC_`.
+
+## Проверки
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm test
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Для `npm test` достаточно установленных зависимостей. Тесты интерфейса используют jsdom, API — подставные ответы, SQL — временную PostgreSQL в памяти (PGlite). Проверки применяют миграции по порядку, моделируют обновление существующей базы, проверяют расчёты, права и отчёты. Расширение `pg_cron` в PGlite недоступно: тесты вызывают функцию истечения заявок напрямую. Инструкции по проверке расписания и сверке старых данных есть в [supabase/README.md](supabase/README.md).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Основные правила
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Даты и отчётные периоды — по Минску. Документ действует до конца указанного дня. Просроченный документ блокирует самостоятельную заявку.
+- «Ожидание» и «Явиться» действуют 12 часов с подачи заявки. Подтверждение вызова срок не продлевает. После истечения срока или аннулирования можно подать заявку сразу, после завершённого осмотра — через 12 часов с завершения. Администратор может назначить повтор отдельно.
+- Набор этапов фиксируется при подаче заявки. Необязательный этап отмечается «Не требуется». Для допуска нужны положительные результаты всех обязательных этапов. Медик должен явно ввести давление, результат алкотестера и наркотеста. Цифры `005` означают `0,05`, `123` — `1,23`.
+- При первом проведённом этапе сохраняются данные водителя, автомобиля и плательщика. После перевода водителя оставшиеся услуги по этому осмотру оплачивает тот же заказчик. Аннулирование возвращает каждое списание исходному плательщику. В истории и Excel списания имеют знак минус, возвраты — плюс; пополнения учитываются отдельно.
+- В журнале датой открытой заявки служит время подачи, аннулированной — время аннулирования, остальных — время завершения. В выгрузке специалистов используется дата проведения этапа. В кабинете заказчика осмотры относятся к месяцу подачи, операции — к месяцу проводки.
 
-## Learn More
+## Обновление
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Перед обновлением сохраните резервную копию, включая схемы `public` и `inspection_history`. Сначала проверьте на отдельной базе и примените недостающие [миграции](supabase/migrations/) по порядку, затем обновите приложение. Для повторной печати старых договоров понадобятся данные подписанного приложения № 2. [Отчёт сверки](supabase/reports/inspection-reconciliation.sql) помогает найти исторические записи для ручной проверки.

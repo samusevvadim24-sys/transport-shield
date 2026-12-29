@@ -7,6 +7,7 @@ import { FormLinks } from "./MobileTools";
 import { Modal } from "../../../Modal";
 import type { Driver, DriverFormData, CustomerOption, InspectionScope } from "@/types/database.types";
 import { getNextDriverNumber } from "@/services/drivers-admin.service";
+import { driverDocumentDates, driverDocuments } from "@/lib/driver-documents";
 
 interface DriverModalProps {
   isOpen: boolean;
@@ -36,10 +37,6 @@ function displayDate(value: string | null | undefined) {
   const parts = value.split("-");
   return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : value;
 }
-function isoDate(value: string) {
-  const match = value.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-  return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
-}
 function formatDateInput(value: string) {
   const digits = value.replace(/\D/g, "").slice(0, 8);
   if (digits.length <= 2) return digits;
@@ -55,10 +52,11 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
   const [optionLimit, setOptionLimit] = useState(30);
   const [showCustomers, setShowCustomers] = useState(false);
   const [numberLoading, setNumberLoading] = useState(false);
+  const [numberRequest, setNumberRequest] = useState(0);
   useEffect(() => {
     if (!isOpen) return;
     if (driver) {
-      const existingNumber = driver.driver_id || driver.user?.login || "";
+      const existingNumber = driver.driver_id?.trim() || "";
       setFormData({
         name: driver.name || "",
         car_brand: driver.car_brand || "",
@@ -82,6 +80,25 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
     }
     setError(null);
   }, [isOpen, driver]);
+  useEffect(() => {
+    const customerId = formData.customer_id;
+    if (!isOpen || !customerId || formData.driver_id) {
+      setNumberLoading(false);
+      return;
+    }
+    let obsolete = false;
+    setNumberLoading(true);
+    getNextDriverNumber(customerId, driver?.id).then(({ number, error }) => {
+      if (obsolete) return;
+      setNumberLoading(false);
+      if (error || !number) {
+        setError(error?.message || "Не удалось определить номер водителя");
+        return;
+      }
+      setFormData((prev) => prev.customer_id === customerId ? { ...prev, driver_id: number, login: number } : prev);
+    });
+    return () => { obsolete = true; };
+  }, [driver?.id, isOpen, formData.customer_id, formData.driver_id, numberRequest]);
   const selectedCustomer = useMemo(
     () => customers.find((c) => String(c.id) === String(formData.customer_id)),
     [customers, formData.customer_id],
@@ -97,28 +114,13 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (error) setError(null);
   };
-  const selectCustomer = async (customer: CustomerOption) => {
+  const selectCustomer = (customer: CustomerOption) => {
     setCustomerQuery(customer.name);
     setShowCustomers(false);
-    setField("customer_id", String(customer.id));
-    if (!driver) {
-      setNumberLoading(true);
-      setError(null);
-      const result = await getNextDriverNumber(customer.id);
-      setNumberLoading(false);
-      if (result.error || !result.number) {
-        setFormData((prev) => ({ ...prev, customer_id: String(customer.id), driver_id: "", login: "" }));
-        setError(result.error?.message || "Не удалось определить номер водителя");
-        return;
-      }
-      const driverNumber = result.number ?? "";
-      setFormData((prev) => ({
-        ...prev,
-        customer_id: String(customer.id),
-        driver_id: driverNumber,
-        login: driverNumber,
-      }));
-    }
+    setError(null);
+    const code = driver?.customer_id === customer.id ? driver.driver_id?.trim() || "" : "";
+    setNumberRequest((n) => n + 1);
+    setFormData((prev) => ({ ...prev, customer_id: String(customer.id), driver_id: code, login: code }));
   };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +137,12 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
       setLoading(false);
       return;
     }
-    if (!driver && !formData.driver_id) {
+    if (!formData.car_brand.trim()) {
+      setError("Укажите марку автомобиля");
+      setLoading(false);
+      return;
+    }
+    if (!formData.driver_id) {
       setError("Не удалось определить номер водителя");
       setLoading(false);
       return;
@@ -145,27 +152,31 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
       setLoading(false);
       return;
     }
+    const documents = driverDocumentDates(formData);
+    if (!documents.dates) {
+      setError(documents.error);
+      setLoading(false);
+      return;
+    }
     const payload: DriverFormData = {
       ...formData,
+      ...documents.dates,
+      car_brand: formData.car_brand.trim(),
       login: formData.driver_id,
-      license_expiry: formData.license_expiry ? isoDate(formData.license_expiry) : "",
-      medical_expiry: formData.medical_expiry ? isoDate(formData.medical_expiry) : "",
-      tech_inspection_expiry: formData.tech_inspection_expiry ? isoDate(formData.tech_inspection_expiry) : "",
-      insurance_expiry: formData.insurance_expiry ? isoDate(formData.insurance_expiry) : "",
     };
     const saveError = await onSave(payload);
     setLoading(false);
     if (saveError) setError(saveError);
     else onClose();
   };
-  const dateField = (name: keyof DriverFormData, label: string) => (
-    <div>
+  const dateField = (name: typeof driverDocuments[number][0], label: string) => (
+    <div key={name}>
       <label htmlFor={`driver-${name}`} className="mb-1.5 block text-xs font-medium text-slate-600">{label}</label>
       <input
         id={`driver-${name}`}
         aria-label={label}
         inputMode="numeric"
-        value={displayDate(formData[name] as string)}
+        value={displayDate(formData[name])}
         onChange={(e) => setField(name, formatDateInput(e.target.value))}
         placeholder="ДД.ММ.ГГГГ"
         maxLength={10}
@@ -240,7 +251,7 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
                   setCustomerQuery(e.target.value);
                   setOptionLimit(30);
                   setShowCustomers(true);
-                  if (selectedCustomer && e.target.value !== selectedCustomer.name)
+                  if (formData.customer_id && e.target.value !== selectedCustomer?.name)
                     setFormData((prev) => ({ ...prev, customer_id: "", driver_id: "", login: "" }));
                 }}
                 placeholder="Начните вводить название фирмы..."
@@ -342,15 +353,13 @@ export default function DriverModal({ isOpen, onClose, driver, customers, onSave
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm uppercase outline-none transition-all focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--ink)]"
             />
           </div>
-          {dateField("license_expiry", "В/У (дата окончания)")}
-          {dateField("medical_expiry", "Мед. справка (окончание)")}
-          {dateField("tech_inspection_expiry", "Техосмотр (окончание)")}
-          {dateField("insurance_expiry", "Страховка А6 (окончание)")}
+          {driverDocuments.map(([field, label]) => dateField(field, label))}
           <div>
-            <label htmlFor="driver-field-4" className="mb-1.5 block text-xs font-medium text-slate-600">Марка автомобиля</label>
+            <label htmlFor="driver-field-4" className="mb-1.5 block text-xs font-medium text-slate-600">Марка автомобиля *</label>
             <input
               id="driver-field-4"
               aria-label="Марка автомобиля"
+              required
               value={formData.car_brand}
               onChange={(e) => setField("car_brand", e.target.value)}
               placeholder="Volkswagen Polo"

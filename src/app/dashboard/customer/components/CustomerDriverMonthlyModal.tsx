@@ -3,6 +3,7 @@
 import { Modal } from "../../Modal";
 import type { CustomerDriver } from "@/services/customer-dashboard.service";
 import type { CheckData } from "../types";
+import { formatMinskDateTime } from "@/lib/minsk-time";
 
 interface Props {
   selectedDriver: CustomerDriver;
@@ -39,7 +40,7 @@ export default function CustomerDriverMonthlyModal({
         <article className="log-line" key={c.id}>
           <header>
             <strong>
-              {new Date(c.requested_at).toLocaleDateString("ru-RU")} · {c.time}
+              {formatMinskDateTime(c.requested_at)}
             </strong>
             <span className="result">
               <i className="dot" data-value={c.overall_status} />
@@ -50,12 +51,8 @@ export default function CustomerDriverMonthlyModal({
             <small>{[c.car_brand, c.car_number].filter(Boolean).join(" · ")}</small>
           )}
           <div className="log-stages">
-            <div>
-              Медик<strong>{c.medical_status}</strong>
-            </div>
-            <div>
-              Механик<strong>{c.mechanic_status}</strong>
-            </div>
+            {c.inspection_scope !== "mechanic" && <div>Медик<strong>{c.medical_status || "—"}</strong></div>}
+            {c.inspection_scope !== "medical" && <div>Механик<strong>{c.mechanic_status || "—"}</strong></div>}
           </div>
         </article>
       ))}

@@ -23,6 +23,7 @@ export default function DriverActionBlock({
   const status = latestCheck?.overall_status;
   const waiting = status === "Ожидание";
   const hasCooldown = timeRemaining !== null && timeRemaining > 0;
+  const minutes = Math.ceil((timeRemaining ?? 0) / 60000);
   const completed = status === "Допущен" || status === "Не допущен";
   const showResult = completed && hasCooldown;
   const point = latestCheck?.inspection_points;
@@ -61,13 +62,14 @@ export default function DriverActionBlock({
       ) : latestCheck?.overall_status === "Явиться" ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium leading-5 text-amber-800">
           {getDisplayStatus(latestCheck)}
+          <InspectionWait since={latestCheck.requested_at || latestCheck.created_at} />
         </div>
       ) : hasCooldown ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-center">
           <Clock size={18} className="mx-auto text-slate-400" />
           <span className="mt-1 block text-xs text-slate-400">До следующего осмотра</span>
           <b className="text-sm text-slate-800">
-            {Math.floor(timeRemaining / 3600000)} ч. {Math.floor((timeRemaining % 3600000) / 60000)} мин.
+            {Math.floor(minutes / 60)} ч. {minutes % 60} мин.
           </b>
         </div>
       ) : hasExpiredDocs ? (

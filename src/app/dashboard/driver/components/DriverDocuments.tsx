@@ -1,5 +1,6 @@
 import { CalendarDays } from "lucide-react";
 import { DriverData } from "@/services/driver-dashboard.service";
+import { formatCalendarDate } from "@/lib/minsk-time";
 
 interface Props {
   driver: DriverData;
@@ -30,7 +31,7 @@ export default function DriverDocuments({ driver, daysLeft }: Props) {
               <span
                 className={`shrink-0 font-mono font-semibold ${expired ? "text-[var(--red)]" : warn ? "text-amber-600" : "text-slate-700"}`}
               >
-                {value || "—"}
+                {formatCalendarDate(value) || value || "—"}
               </span>
             </div>
           );

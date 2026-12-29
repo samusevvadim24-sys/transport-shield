@@ -1,13 +1,134 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { supabase } from '@/lib/supabase';
+import { supabase } from "@/lib/supabase";
+import { examinerName } from "@/lib/inspection-format";
+import type { InspectionScope, UserSession } from "@/types/database.types";
 
-export interface DriverData { id:number; driver_id:string; name:string; car_brand:string; car_number:string; license_number:string; license_expiry:string; medical_expiry:string; tech_inspection_expiry:string; insurance_expiry:string; customer_id:number; user_id?:number; customerName?:string; inspection_scope?:'medical'|'mechanic'|'both'; inspection_point_id?:number|null; }
-const DRIVER_SELECT = `*, customers (name)`;
+export interface DriverData {
+  id: number;
+  driver_id: string;
+  name: string;
+  car_brand: string;
+  car_number: string;
+  license_number: string;
+  license_expiry: string;
+  medical_expiry: string;
+  tech_inspection_expiry: string;
+  insurance_expiry: string;
+  inspection_scope: InspectionScope;
+  customerName: string;
+}
+
+export interface DriverCheck {
+  id: number;
+  created_at: string;
+  requested_at: string;
+  completed_at?: string | null;
+  inspection_scope: InspectionScope;
+  overall_status: string;
+  medical_status: string;
+  mechanic_status: string;
+  medical_date?: string | null;
+  mechanic_date?: string | null;
+  medical_examiner_name?: string | null;
+  mechanic_examiner_name?: string | null;
+  summon?: boolean;
+  summon_acknowledged?: boolean;
+  inspection_points?: { name: string; address: string | null } | null;
+}
+
+type Examiner = { login: string; surname: string } | null;
+type DriverHistoryRow = DriverCheck & { medical_examiner: Examiner; mechanic_examiner: Examiner };
+
+async function action(driverDbId: number, inspectionId?: number) {
+  const acknowledge = inspectionId != null;
+  const response = await fetch("/api/driver/inspections/actions", {
+    method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: acknowledge ? "acknowledge" : "create", driverDbId, inspectionId }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body?.ok) {
+    throw new Error(body?.error || (acknowledge ? "Не удалось подтвердить вызов" : "Не удалось создать заявку"));
+  }
+  return body;
+}
 
 export const DriverDashboardService = {
-  async getDriverByNumber(userLogin:string):Promise<DriverData|null>{let{data,error}=await supabase.from('drivers').select(DRIVER_SELECT).eq('driver_id',userLogin).maybeSingle();if(!data){const{data:userData}=await supabase.from('users').select('id').eq('login',userLogin).maybeSingle();if(userData?.id){const result=await supabase.from('drivers').select(DRIVER_SELECT).eq('user_id',userData.id).maybeSingle();data=result.data;error=result.error;}}if(error){console.error('Ошибка при запросе водителя:',error.message);return null;}if(!data)return null;return{...data,customerName:(data.customers as any)?.name||'Не указана',inspection_scope:data.inspection_scope||'both'};},
-  subscribeToDriver(userLogin:string,onUpdate:(driver:DriverData|null)=>void){let active=true,refreshInFlight=false,refreshQueued=false;const refresh=async()=>{if(!active)return;if(refreshInFlight){refreshQueued=true;return;}refreshInFlight=true;try{const driver=await this.getDriverByNumber(userLogin);if(active)onUpdate(driver);}finally{refreshInFlight=false;if(active&&refreshQueued){refreshQueued=false;void refresh();}}};void refresh();const channel=supabase.channel(`driver-data-${userLogin}-${Date.now()}`).on('postgres_changes',{event:'*',schema:'public',table:'drivers'},()=>void refresh()).subscribe();const interval=window.setInterval(()=>void refresh(),30000);return()=>{active=false;window.clearInterval(interval);void supabase.removeChannel(channel);};},
-  subscribeToChecks(driverDbId:number,onUpdate:(inspections:any[])=>void){let active=true,requestId=0,refreshInFlight=false,refreshQueued=false;const refresh=async()=>{if(!active)return;if(refreshInFlight){refreshQueued=true;return;}refreshInFlight=true;const currentRequest=++requestId;try{const{data,error}=await supabase.from('inspections').select(`*, inspection_points (id, name, address)`).eq('driver_id',driverDbId).order('requested_at',{ascending:false});if(error)console.error('Ошибка обновления осмотров:',error.message);else if(active&&currentRequest===requestId)onUpdate(data||[]);}finally{refreshInFlight=false;if(active&&refreshQueued){refreshQueued=false;void refresh();}}};void refresh();const channel=supabase.channel(`driver-inspections-${driverDbId}-${Date.now()}`).on('postgres_changes',{event:'*',schema:'public',table:'inspections',filter:`driver_id=eq.${driverDbId}`},()=>void refresh()).subscribe();const interval=window.setInterval(()=>void refresh(),30000);return()=>{active=false;requestId++;window.clearInterval(interval);void supabase.removeChannel(channel);};},
-  async acknowledgeSummon(inspectionId:number){const session=await fetch('/api/auth/session',{credentials:'include'}).then(r=>r.json());const driver=await this.getDriverByNumber(session?.session?.login||'');if(!driver)throw new Error('Водитель не найден');const response=await fetch('/api/driver/inspections/actions',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({action:'acknowledge',driverDbId:driver.id,inspectionId})});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.error||'Не удалось подтвердить вызов');},
-  async createInspection(driverDbId:number){const response=await fetch('/api/driver/inspections/actions',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({action:'create',driverDbId})});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.error||'Не удалось создать запрос на осмотр');},
+  async getDriver(user: UserSession): Promise<DriverData | null> {
+    const profile = () => supabase.from("drivers").select(`id,driver_id,name,car_brand,car_number,license_number,
+      license_expiry,medical_expiry,tech_inspection_expiry,insurance_expiry,inspection_scope,customers(name)`);
+    let result = await profile().eq("user_id", user.id).maybeSingle();
+    if (!result.error && !result.data) {
+      result = await profile().is("user_id", null).eq("driver_id", user.login).maybeSingle();
+    }
+    if (result.error) throw result.error;
+    if (!result.data) return null;
+    const { customers, ...driver } = result.data;
+    const customer = Array.isArray(customers) ? customers[0] : customers;
+    return { ...driver, customerName: customer?.name || "Не указана", inspection_scope: driver.inspection_scope || "both" };
+  },
+
+  async getChecks(driverId: number, signal: AbortSignal): Promise<DriverCheck[]> {
+    const checks: DriverCheck[] = [];
+    const size = 500;
+    for (;;) {
+      const { data, error } = await supabase.from("inspections")
+        .select(`id,requested_at,created_at,completed_at,overall_status,inspection_scope,medical_status,mechanic_status,
+          medical_date,mechanic_date,medical_examiner_name,mechanic_examiner_name,summon,summon_acknowledged,
+          inspection_points(name,address),medical_examiner:users!inspections_medical_examiner_id_fkey(login,surname),
+          mechanic_examiner:users!inspections_mechanic_examiner_id_fkey(login,surname)`)
+        .eq("driver_id", driverId).order("requested_at", { ascending: false }).order("id", { ascending: false })
+        .range(checks.length, checks.length + size - 1).abortSignal(signal)
+        .overrideTypes<DriverHistoryRow[], { merge: false }>();
+      if (error) throw error;
+      for (const { medical_examiner, mechanic_examiner, ...row } of data) {
+        checks.push({
+          ...row,
+          medical_examiner_name: examinerName(row.medical_examiner_name, medical_examiner, "") || null,
+          mechanic_examiner_name: examinerName(row.mechanic_examiner_name, mechanic_examiner, "") || null,
+        });
+      }
+      if (data.length < size) return checks;
+    }
+  },
+
+  subscribeToChecks(driverId: number, refresh: () => void) {
+    let active = true;
+    let fallback: number | undefined;
+    // Subscribe before the first read. Still show the current data if the socket is slow or offline.
+    const visibleRefresh = () => { if (active && !document.hidden) refresh(); };
+    const initialRead = window.setTimeout(visibleRefresh, 250);
+    const channel = supabase.channel(`driver-inspections-${driverId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "inspections", filter: `driver_id=eq.${driverId}` }, visibleRefresh)
+      .subscribe((status) => {
+        if (!active) return;
+        window.clearTimeout(initialRead);
+        if (status === "SUBSCRIBED") {
+          visibleRefresh();
+          window.clearInterval(fallback);
+          fallback = undefined;
+        } else if (fallback == null) {
+          visibleRefresh();
+          fallback = window.setInterval(visibleRefresh, 30_000);
+        }
+      });
+    document.addEventListener("visibilitychange", visibleRefresh);
+    window.addEventListener("online", visibleRefresh);
+    return () => {
+      active = false;
+      window.clearTimeout(initialRead);
+      document.removeEventListener("visibilitychange", visibleRefresh);
+      window.removeEventListener("online", visibleRefresh);
+      window.clearInterval(fallback);
+      void supabase.removeChannel(channel);
+    };
+  },
+
+  async acknowledgeSummon(driverDbId: number, inspectionId: number) {
+    await action(driverDbId, inspectionId);
+  },
+
+  async createInspection(driverDbId: number): Promise<DriverCheck> {
+    const { inspection } = await action(driverDbId);
+    if (!inspection?.id || !inspection.requested_at) throw new Error("Не удалось загрузить созданную заявку");
+    return inspection;
+  },
 };

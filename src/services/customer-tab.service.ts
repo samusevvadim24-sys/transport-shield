@@ -1,5 +1,4 @@
-import { EXPORT_PAGE_SIZE, type JournalEntry, type JournalStage } from "@/lib/inspection-journal";
-import type { Inspection } from "@/types/database.types";
+import { EXPORT_PAGE_SIZE, type JournalEntry, type JournalPage, type JournalStage } from "@/lib/inspection-journal";
 
 type JournalFilters = { startDateFilter: string; endDateFilter: string; search: string };
 
@@ -16,7 +15,7 @@ async function readJournal<T>(filters: JournalFilters, options: Record<string, s
 export async function fetchInspectionsData({
   currentPage, statusFilter, ...filters
 }: JournalFilters & { currentPage: number; statusFilter: string }) {
-  return readJournal<{ inspections: Inspection[]; totalCount: number; counts: Record<string, number> }>(
+  return readJournal<JournalPage>(
     filters, { page: String(currentPage), status: statusFilter },
   );
 }

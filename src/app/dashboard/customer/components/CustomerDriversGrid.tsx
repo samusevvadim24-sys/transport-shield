@@ -18,8 +18,9 @@ interface Props {
 }
 
 function getInspectionInfo(check: CheckData) {
-  const hasMedical = check.medical_status && check.medical_status !== "Ожидание";
-  const hasMechanic = check.mechanic_status && check.mechanic_status !== "Ожидание";
+  const completed = (s: string) => s === "Допущен" || s === "Не допущен";
+  const hasMedical = check.inspection_scope !== "mechanic" && completed(check.medical_status);
+  const hasMechanic = check.inspection_scope !== "medical" && completed(check.mechanic_status);
 
   if (hasMedical && hasMechanic) {
     return {
@@ -32,9 +33,9 @@ function getInspectionInfo(check: CheckData) {
       ),
     };
   }
-  if (hasMedical) return { label: "Медосмотр", icon: <Stethoscope size={14} /> };
-  if (hasMechanic) return { label: "Мехосмотр", icon: <Wrench size={14} /> };
-  return { label: "Осмотр", icon: null };
+  if (hasMedical || check.inspection_scope === "medical") return { label: "Медосмотр", icon: <Stethoscope size={14} /> };
+  if (hasMechanic || check.inspection_scope === "mechanic") return { label: "Техосмотр", icon: <Wrench size={14} /> };
+  return { label: "Заявка", icon: <Clock3 size={14} /> };
 }
 
 function pluralize(count: number) {

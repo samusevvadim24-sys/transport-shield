@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth-session";
 import { getServerSupabase } from "@/lib/server-supabase";
+import { minskDay, minskMonth } from "@/lib/minsk-time";
 
 const PAGE_SIZE = 500;
 
@@ -11,6 +12,8 @@ export async function GET(request: NextRequest) {
     if (session?.role !== "customer") return forbidden();
     const id = Number(request.nextUrl.searchParams.get("customerId"));
     if (!Number.isSafeInteger(id) || id <= 0) return forbidden();
+    const period = minskMonth(request.nextUrl.searchParams.get("month") ?? minskDay().slice(0, 7));
+    if (!period) return NextResponse.json({ error: "Некорректный месяц" }, { status: 400 });
     const db = getServerSupabase();
     const { data: customer, error } = await db.from("customers").select("user_id,number").eq("id", id).maybeSingle();
     if (error) throw error;
@@ -22,11 +25,12 @@ export async function GET(request: NextRequest) {
     const inspections = [];
     for (;;) {
       const result = await db.from("inspection_journal")
-        .select("id,driver_record_id,driver_name,driver_code,car_brand,car_number,overall_status,medical_status,mechanic_status,requested_at")
+        .select("id,driver_record_id,driver_name,driver_code,car_brand,car_number,overall_status,medical_status,mechanic_status,inspection_scope,requested_at")
         .eq("customer_id", id)
+        .gte("requested_at", period.startIso).lt("requested_at", period.endIso)
         .order("requested_at", { ascending: false })
         .order("id", { ascending: false })
-        .range(inspections.length, inspections.length + PAGE_SIZE - 1);
+        .range(inspections.length, inspections.length + PAGE_SIZE - 1).abortSignal(request.signal);
       if (result.error) throw result.error;
       inspections.push(...result.data);
       if (result.data.length < PAGE_SIZE) break;

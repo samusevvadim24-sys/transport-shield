@@ -33,8 +33,8 @@ export default function DriverWarnings({ driver, warnings }: Props) {
             </p>
             <p className={`mt-0.5 text-xs ${w.expired ? "text-[var(--red)]" : "text-amber-600"}`}>
               {w.name} — {w.date}
-              {!w.expired &&
-                ` (осталось ${w.daysLeft} ${w.daysLeft === 1 ? "день" : w.daysLeft < 5 ? "дня" : "дней"})`}
+              {!w.expired && (w.daysLeft === 0 ? " (истекает сегодня)" :
+                ` (осталось ${w.daysLeft} ${w.daysLeft === 1 ? "день" : "дня"})`)}
             </p>
           </div>
         </div>

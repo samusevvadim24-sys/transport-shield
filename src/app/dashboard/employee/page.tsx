@@ -49,18 +49,11 @@ export default function EmployeeDashboardPage(): JSX.Element {
   const [pointName, setPointName] = useState("");
   const [pointAddress, setPointAddress] = useState("");
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const session = await AuthService.getServerSession();
-      if (!active) return;
-      if (!session || (session.role !== "medic" && session.role !== "mechanic")) {
-        router.replace("/login");
-        return;
-      }
-      setAccount(session.login || "");
-      setRole(session.role);
       try {
         const response = await fetch("/api/employee/profile", {
           credentials: "include",
@@ -69,20 +62,24 @@ export default function EmployeeDashboardPage(): JSX.Element {
         const body = await response.json().catch(() => ({}));
         if (!active) return;
         if (!response.ok || !body?.employee) {
-          router.replace("/login");
+          // A valid session can outlive the assigned point. Redirecting it to
+          // /login would immediately send the employee back to this page.
+          setProfileError(body?.error || "Не удалось загрузить профиль сотрудника.");
           return;
         }
         const profile = body.employee as EmployeeProfile;
-        if (profile.role !== "medic" && profile.role !== "mechanic") {
-          router.replace("/login");
+        if ((profile.role !== "medic" && profile.role !== "mechanic") || !profile.inspection_point?.id) {
+          setProfileError("Проверьте назначение пункта осмотра у администратора.");
           return;
         }
         setRole(profile.role);
-        setAccount(profile.login || session.login || "");
+        setAccount(profile.login || "");
         setPointId(profile.inspection_point?.id ?? null);
         setPointName(profile.inspection_point?.name || "");
         setPointAddress(profile.inspection_point?.address || "");
       } catch (error) {
+        if (!active) return;
+        setProfileError("Не удалось загрузить профиль сотрудника.");
         console.error("Не удалось загрузить данные сотрудника:", error);
       } finally {
         if (active) setLoading(false);
@@ -91,7 +88,7 @@ export default function EmployeeDashboardPage(): JSX.Element {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, []);
 
   const heading = tabs.find((tab) => tab.id === activeTab)!.label;
   useEffect(() => {
@@ -127,10 +124,17 @@ export default function EmployeeDashboardPage(): JSX.Element {
 
   const logout = async () => {
     await AuthService.logout();
-    router.push("/login");
+    router.replace("/login");
   };
 
-  if (loading || !role) return <Wait full>Проверка доступа…</Wait>;
+  if (loading) return <Wait full>Проверка доступа…</Wait>;
+  if (profileError || !role || pointId == null) return (
+    <div className="wait whole" role="alert">
+      {profileError || "Пункт осмотра недоступен"}
+      <button className="pill" onClick={() => window.location.reload()}>Повторить</button>
+      <button className="pill" onClick={logout}>Выйти</button>
+    </div>
+  );
   const roleLabel = role === "medic" ? "Медик" : "Механик";
   return (
     <>
@@ -160,7 +164,7 @@ export default function EmployeeDashboardPage(): JSX.Element {
           </div>
         </div>
         <h1 className="headline">{heading}</h1>
-        {activeTab === "journal" && pointId !== null && (
+        {activeTab === "journal" && (
           <EmployeeChecksTab role={role} pointId={pointId} />
         )}
         {activeTab === "drivers" && <DriversTab initialSearch={selectedCustomerId} readOnly />}

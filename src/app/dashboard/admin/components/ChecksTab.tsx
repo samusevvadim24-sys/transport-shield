@@ -10,8 +10,9 @@ import { CheckRow } from "../components/ui/CheckRow";
 import { CheckCard } from "../components/ui/CheckCard";
 import InspectionResultModal from "../components/ui/InspectionResultModal";
 import AnnulInspectionModal from "../components/ui/AnnulInspectionModal";
-import { supabase } from "@/lib/supabase";
-import { journalToday, PAGE_SIZE, type JournalStage } from "@/lib/inspection-journal";
+import { journalLabels, journalToday, PAGE_SIZE, type JournalStage } from "@/lib/inspection-journal";
+import { useJournalPage } from "../../useJournalPage";
+import { useJournalPeriod } from "../../useJournalPeriod";
 import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
   toISO,
@@ -23,7 +24,6 @@ import {
 } from "../../../utils/dates";
 import { WEEKDAYS_RU } from "../../../utils/constants";
 import {
-  fetchInspectionsData,
   fetchJournalExport,
   repeatInspection,
   updateInspectionSummon,
@@ -38,13 +38,16 @@ export default function ChecksTab({}: ChecksTabProps) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [opened, setOpened] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [revision, reload] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>("Все");
 
-  // Пагинация
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
+  const {
+    todayDateObj, currentPage, setCurrentPage, startDateFilter, endDateFilter,
+    startPickerOpen, setStartPickerOpen, endPickerOpen, setEndPickerOpen, activeQuickPeriod, selectPeriod,
+    handleSelectToday, handleSelectCurrentWeek, handleSelectCurrentMonth,
+  } = useJournalPeriod();
+  const { inspections, statusCounts, totalRecords, loading, failed, reload } = useJournalPage(
+    "admin", { currentPage, statusFilter, startDateFilter, endDateFilter, search }, setCurrentPage,
+  );
 
   useEffect(() => {
     if (query === search) return;
@@ -53,24 +56,7 @@ export default function ChecksTab({}: ChecksTabProps) {
       setCurrentPage(1);
     }, 240);
     return () => clearTimeout(timer);
-  }, [query, search]);
-
-  // Счетчик по каждому статусу
-  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({
-    Все: 0,
-    Допущен: 0,
-    "Не допущен": 0,
-    Ожидание: 0,
-    Явиться: 0,
-    Аннулирован: 0,
-  });
-
-  const [startDateFilter, setStartDateFilter] = useState<string>("");
-  const [endDateFilter, setEndDateFilter] = useState<string>("");
-  const [activeQuickPeriod, setActiveQuickPeriod] = useState<"today" | "week" | "month" | null>(null);
-
-  const [startPickerOpen, setStartPickerOpen] = useState(false);
-  const [endPickerOpen, setEndPickerOpen] = useState(false);
+  }, [query, search, setCurrentPage]);
 
   const [startCursor, setStartCursor] = useState(() =>
     startDateFilter ? fromISO(startDateFilter) : journalToday(),
@@ -91,7 +77,7 @@ export default function ChecksTab({}: ChecksTabProps) {
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [setStartPickerOpen, setEndPickerOpen]);
 
   const startWeeks = useMemo(
     () => getMonthMatrix(startCursor.getFullYear(), startCursor.getMonth()),
@@ -101,115 +87,21 @@ export default function ChecksTab({}: ChecksTabProps) {
 
   const selectedStartDate = startDateFilter ? fromISO(startDateFilter) : null;
   const selectedEndDate = endDateFilter ? fromISO(endDateFilter) : null;
-  const todayDateObj = journalToday();
 
   function resetFilters() {
     setQuery("");
     setSearch("");
     setStatusFilter("Все");
-    setStartDateFilter("");
-    setEndDateFilter("");
-    setActiveQuickPeriod(null);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
+    selectPeriod({ start: "", end: "" });
     setOpened(null);
-    setCurrentPage(1);
   }
 
-  const handleSelectToday = () => {
-    const todayStr = toISO(journalToday());
-
-    setStartDateFilter(todayStr);
-    setEndDateFilter(todayStr);
-    setActiveQuickPeriod("today");
-    setCurrentPage(1);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
-  };
-
-  const handleSelectCurrentWeek = () => {
-    const now = journalToday();
-    const dayOfWeek = now.getDay();
-    const distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-
-    const monday = new Date(now);
-    monday.setDate(now.getDate() + distanceToMonday);
-
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-
-    setStartDateFilter(toISO(monday));
-    setEndDateFilter(toISO(sunday));
-    setActiveQuickPeriod("week");
-    setCurrentPage(1);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
-  };
-
-  const handleSelectCurrentMonth = () => {
-    const now = journalToday();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-
-    setStartDateFilter(toISO(firstDay));
-    setEndDateFilter(toISO(lastDay));
-    setActiveQuickPeriod("month");
-    setCurrentPage(1);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
-  };
-
-  const [inspections, setInspections] = useState<Inspection[]>([]);
-  const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState({ current: 0, total: 0 });
 
   const [resultModal, setResultModal] = useState<{ mode: "complete" | "correct"; inspection: Inspection } | null>(null);
   const [annulTarget, setAnnulTarget] = useState<Inspection | null>(null);
 
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    setFailed(false);
-    fetchInspectionsData({ currentPage, statusFilter, startDateFilter, endDateFilter, search })
-      .then(({ inspections, totalCount, counts }) => {
-        if (!current) return;
-        setInspections(inspections);
-        setStatusCounts(counts);
-        setTotalRecords(totalCount);
-        if (currentPage > Math.max(1, Math.ceil(totalCount / PAGE_SIZE))) setCurrentPage(1);
-      })
-      .catch(() => {
-        if (current) setFailed(true);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [currentPage, statusFilter, startDateFilter, endDateFilter, search, revision]);
-  // Reapply the same server-side search, period and pagination after a burst of updates.
-  useEffect(() => {
-    let timer: number | undefined;
-    const channel = supabase
-      .channel("public:inspections")
-      .on("postgres_changes", { event: "*", schema: "public", table: "inspections" }, () => {
-        if (timer !== undefined) return;
-        timer = window.setTimeout(() => {
-          timer = undefined;
-          reload((n) => n + 1);
-        }, 200);
-      })
-      .subscribe();
-    return () => {
-      window.clearTimeout(timer);
-      supabase.removeChannel(channel);
-    };
-  }, []);
   useEffect(() => {
     setOpened(null);
   }, [currentPage, search, statusFilter, startDateFilter, endDateFilter]);
@@ -219,11 +111,11 @@ export default function ChecksTab({}: ChecksTabProps) {
       const { error, code } = await updateInspectionSummon(item.docId, item.version ?? 1);
       if (!error) {
         setNotice("Водитель вызван на пункт осмотра");
-        reload((n) => n + 1);
+        reload();
         return;
       }
       setNotice(`Не удалось установить статус «Явиться»: ${error.message}`);
-      if (code === "PT409") reload((n) => n + 1);
+      if (code === "PT409") reload();
     } catch (err) {
       console.error("Ошибка:", err);
     }
@@ -234,12 +126,12 @@ export default function ChecksTab({}: ChecksTabProps) {
       const { data, error, code } = await repeatInspection(item.docId);
       if (error) {
         setNotice(`Не удалось создать повторный осмотр: ${error.message}`);
-        if (code === "PT409") reload((n) => n + 1);
+        if (code === "PT409") reload();
         return;
       }
       const newId = (data as { id?: number } | null)?.id;
       setNotice(newId ? `Создана повторная заявка на осмотр № ${newId}` : "Создана повторная заявка на осмотр");
-      reload((n) => n + 1);
+      reload();
     } catch (err) {
       console.error("Ошибка:", err);
     }
@@ -248,25 +140,25 @@ export default function ChecksTab({}: ChecksTabProps) {
   const handleResultSaved = (message: string) => {
     setResultModal(null);
     setNotice(message);
-    reload((n) => n + 1);
+    reload();
   };
 
   const handleResultConflict = (message: string) => {
     setResultModal(null);
     setNotice(message);
-    reload((n) => n + 1);
+    reload();
   };
 
   const handleAnnulDone = (message: string) => {
     setAnnulTarget(null);
     setNotice(message);
-    reload((n) => n + 1);
+    reload();
   };
 
   const handleAnnulConflict = (message: string) => {
     setAnnulTarget(null);
     setNotice(message);
-    reload((n) => n + 1);
+    reload();
   };
 
   const handleExport = async (stage: JournalStage) => {
@@ -296,20 +188,12 @@ export default function ChecksTab({}: ChecksTabProps) {
   const handleExportMechanic = () => handleExport("mechanic");
 
   const active = failed ? undefined : inspections.find((i) => i.docId === opened);
-  const labels = [
-    ["Все", "Всего"],
-    ["Допущен", "Допущены"],
-    ["Ожидание", "Ожидают"],
-    ["Явиться", "Явиться"],
-    ["Не допущен", "Не допущены"],
-    ["Аннулирован", "Аннулированы"],
-  ];
   return (
     <div className="journal" data-split={!!active}>
       {notice && <Notice message={notice} onClose={() => setNotice("")} />}
       <div className="min-w-0">
         <div className="metrics" aria-label="Фильтр по статусу">
-          {labels.map(([status, label]) => (
+          {journalLabels.map(([status, label]) => (
             <button
               key={status}
               aria-pressed={statusFilter === status}
@@ -328,14 +212,7 @@ export default function ChecksTab({}: ChecksTabProps) {
           <JournalTools
             start={startDateFilter}
             end={endDateFilter}
-            apply={({ start, end }) => {
-              setStartDateFilter(start);
-              setEndDateFilter(end);
-              setActiveQuickPeriod(null);
-              setCurrentPage(1);
-              setStartPickerOpen(false);
-              setEndPickerOpen(false);
-            }}
+            apply={selectPeriod}
             today={handleSelectToday}
             week={handleSelectCurrentWeek}
             month={handleSelectCurrentMonth}
@@ -425,10 +302,8 @@ export default function ChecksTab({}: ChecksTabProps) {
                                 type="button"
                                 key={`${wi}-${di}`}
                                 onClick={() => {
-                                  setStartDateFilter(toISO(day));
-                                  setCurrentPage(1);
-                                  setActiveQuickPeriod(null);
-                                  setStartPickerOpen(false);
+                                  const start = toISO(day);
+                                  selectPeriod({ start, end: endDateFilter < start ? "" : endDateFilter });
                                 }}
                                 className={`cursor-pointer aspect-square rounded-md text-xs transition-colors ${
                                   selected
@@ -513,10 +388,8 @@ export default function ChecksTab({}: ChecksTabProps) {
                                 type="button"
                                 key={`${wi}-${di}`}
                                 onClick={() => {
-                                  setEndDateFilter(toISO(day));
-                                  setCurrentPage(1);
-                                  setActiveQuickPeriod(null);
-                                  setEndPickerOpen(false);
+                                  const end = toISO(day);
+                                  selectPeriod({ start: startDateFilter > end ? "" : startDateFilter, end });
                                 }}
                                 className={`cursor-pointer aspect-square rounded-md text-xs transition-colors ${
                                   selected
@@ -576,12 +449,7 @@ export default function ChecksTab({}: ChecksTabProps) {
                 {(startDateFilter || endDateFilter) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setStartDateFilter("");
-                      setEndDateFilter("");
-                      setCurrentPage(1);
-                      setActiveQuickPeriod(null);
-                    }}
+                    onClick={() => selectPeriod({ start: "", end: "" })}
                     className="cursor-pointer rounded-lg px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center justify-center"
                     title="Сбросить даты" aria-label="Сбросить даты"
                   >
@@ -620,7 +488,7 @@ export default function ChecksTab({}: ChecksTabProps) {
           {failed ? (
             <div className="wait" role="alert">
               Не удалось загрузить журнал
-              <button className="pill" onClick={() => reload((n) => n + 1)}>
+              <button className="pill" onClick={reload}>
                 Повторить
               </button>
             </div>
@@ -661,6 +529,7 @@ export default function ChecksTab({}: ChecksTabProps) {
         <CheckCard
           key={active.docId}
           item={active}
+          suspended={Boolean(resultModal || annulTarget || notice)}
           close={() => setOpened(null)}
           onComplete={() => setResultModal({ mode: "complete", inspection: active })}
           onCorrect={() => setResultModal({ mode: "correct", inspection: active })}

@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import { Modal } from "../../../Modal";
 import { Download } from "lucide-react";
+import { balanceChange, inspectionBalanceWorkbook, operationTitle, signedAmount } from "@/lib/balance";
+import { formatMinskDateTime as formatDate } from "@/lib/minsk-time";
 
 import { DatabaseCustomer } from "../../../../../types/database.types";
 import {
@@ -23,50 +25,14 @@ type HistoryTab = "charges" | "deposits";
 
 const PAGE_SIZE = 20;
 
-const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function formatDate(value: string) {
-  return dateFormatter.format(new Date(value));
-}
-
 function safeFileName(customer: DatabaseCustomer) {
   return (customer.name || "заказчик").replace(/[\\/:*?"<>|]/g, "_").trim();
 }
 
 async function downloadChargesExcel(customer: DatabaseCustomer, items: CustomerInspectionCharge[]) {
-  const rows = items.map((item) => ({
-    Дата: formatDate(item.created_at),
-    Водитель: item.driver_name || "",
-    "Марка автомобиля": item.car_brand || "",
-    "Номер автомобиля": item.car_number || "",
-    "Осмотр №": item.inspection_id ?? "",
-    "Сумма списания, BYN": Number(item.amount || 0),
-    "Баланс после, BYN": item.balance_after == null ? "" : Number(item.balance_after),
-    Описание: item.description || "",
-    "Пункт осмотра": item.billed_point_name || "Не зафиксирован",
-    "ID пункта": item.billed_point_id ?? "",
-  }));
   const XLSX = await import("xlsx");
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  worksheet["!cols"] = [
-    { wch: 18 },
-    { wch: 28 },
-    { wch: 22 },
-    { wch: 18 },
-    { wch: 12 },
-    { wch: 20 },
-    { wch: 20 },
-    { wch: 28 },
-  ];
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "История списаний");
-  XLSX.writeFile(workbook, `История списаний - ${safeFileName(customer)}.xlsx`);
+  const workbook = inspectionBalanceWorkbook(XLSX, items);
+  XLSX.writeFile(workbook, `Списания и возвраты - ${safeFileName(customer)}.xlsx`);
 }
 
 async function downloadDepositsExcel(customer: DatabaseCustomer, items: CustomerDeposit[]) {
@@ -119,7 +85,7 @@ export default function CustomerBalanceHistoryModal({
       })
       .catch((err) => {
         if (!cancelled) {
-          setChargesError(err?.message || "Не удалось загрузить историю списаний.");
+          setChargesError(err?.message || "Не удалось загрузить списания и возвраты.");
           setCharges([]);
         }
       })
@@ -149,8 +115,8 @@ export default function CustomerBalanceHistoryModal({
   if (!isOpen || !customer) return null;
 
   const isCharges = tab === "charges";
-  const chargesTotal = charges.reduce((sum, item) => sum + Math.abs(Number(item.amount || 0)), 0);
-  const depositsTotal = deposits.reduce((sum, item) => sum + Math.abs(Number(item.amount || 0)), 0);
+  const chargesTotal = balanceChange(charges);
+  const depositsTotal = balanceChange(deposits);
   const activeLoading = isCharges ? chargesLoading : depositsLoading;
   const activeError = isCharges ? chargesError : depositsError;
   const activeCount = isCharges ? charges.length : deposits.length;
@@ -167,7 +133,7 @@ export default function CustomerBalanceHistoryModal({
 
   return (
     <Modal
-      title={isCharges ? "История списаний" : "История пополнений"}
+      title={isCharges ? "Списания и возвраты" : "История пополнений"}
       subtitle={
         <>
           {customer.name}
@@ -197,7 +163,7 @@ export default function CustomerBalanceHistoryModal({
           aria-controls="customer-history-charges-panel"
           onClick={() => setTab("charges")}
         >
-          Списания
+          Списания и возвраты
         </button>
         <button
           type="button"
@@ -219,10 +185,10 @@ export default function CustomerBalanceHistoryModal({
         >
           <div className="counts">
             <span>
-              Прохождений <b>{charges.length}</b>
+              Операций <b>{charges.length}</b>
             </span>
             <span>
-              Списано <b>{chargesTotal.toFixed(2)} BYN</b>
+              Изменение баланса <b>{signedAmount(chargesTotal)}</b>
             </span>
           </div>
           {chargesLoading ? (
@@ -234,22 +200,25 @@ export default function CustomerBalanceHistoryModal({
               {chargesError}
             </p>
           ) : !charges.length ? (
-            <p className="wait">Списаний за прохождение осмотров пока нет.</p>
+            <p className="wait">Операций по осмотрам пока нет.</p>
           ) : (
             charges.slice(0, chargesLimit).map((item) => (
               <article className="ledger" key={item.id}>
                 <div>
-                  <strong>{item.driver_name || "Водитель без имени"}</strong>
+                  <strong>{operationTitle(item)}</strong>
+                  <small>{item.driver_name || "Водитель без имени"}</small>
                   <small>{[item.car_brand, item.car_number].filter(Boolean).join(" · ")}</small>
                   <small>
+                    Операция №{item.id} ·{" "}
                     {item.inspection_id && `Осмотр №${item.inspection_id} · `}
                     {formatDate(item.created_at)}
                   </small>
+                  {item.reverses_transaction_id != null && <small>Возврат списания №{item.reverses_transaction_id}</small>}
                   {item.description && <small>{item.description}</small>}
                   <small>{item.billed_point_name || "Пункт не зафиксирован"}</small>
                 </div>
                 <div>
-                  <strong>−{Math.abs(Number(item.amount || 0)).toFixed(2)} BYN</strong>
+                  <strong>{signedAmount(item.amount)}</strong>
                   {item.balance_after != null && (
                     <small>Баланс: {Number(item.balance_after).toFixed(2)} BYN</small>
                   )}
@@ -298,7 +267,7 @@ export default function CustomerBalanceHistoryModal({
                   <small>{formatDate(item.created_at)}</small>
                 </div>
                 <div>
-                  <strong>+{Math.abs(Number(item.amount || 0)).toFixed(2)} BYN</strong>
+                  <strong>{signedAmount(item.amount)}</strong>
                   {item.balance_after != null && (
                     <small>Баланс: {Number(item.balance_after).toFixed(2)} BYN</small>
                   )}

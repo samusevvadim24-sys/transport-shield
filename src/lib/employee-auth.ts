@@ -9,6 +9,7 @@ export type EmployeeContext = {
   session: EmployeeSession;
   sb: ReturnType<typeof getServerSupabase>;
   pointId: number;
+  point: { id: number; name: string; address: string };
   component: "medical" | "mechanic";
   roleLabel: string;
 };
@@ -18,7 +19,10 @@ type EmployeeAuthResult =
   | { context: null; error: NextResponse };
 
 export async function requireEmployee(request: NextRequest): Promise<EmployeeAuthResult> {
-  const session = await getSessionFromRequest(request);
+  return employeeContext(await getSessionFromRequest(request));
+}
+
+export async function employeeContext(session: AuthSession | null): Promise<EmployeeAuthResult> {
   if (!session || (session.role !== "medic" && session.role !== "mechanic")) {
     return {
       context: null,
@@ -40,7 +44,7 @@ export async function requireEmployee(request: NextRequest): Promise<EmployeeAut
   const sb = getServerSupabase();
   const { data: point, error } = await sb
     .from("inspection_points")
-    .select("id")
+    .select("id,name,address")
     .eq("id", pointId)
     .is("deleted_at", null)
     .maybeSingle();
@@ -64,6 +68,7 @@ export async function requireEmployee(request: NextRequest): Promise<EmployeeAut
       session: employeeSession,
       sb,
       pointId,
+      point: { id: pointId, name: String(point.name ?? ""), address: String(point.address ?? "") },
       component: employeeSession.role === "medic" ? "medical" : "mechanic",
       roleLabel: employeeSession.role === "medic" ? "Медик" : "Механик",
     },

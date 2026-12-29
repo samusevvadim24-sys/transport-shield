@@ -1,8 +1,40 @@
 import type { CustomerDriver, CustomerInspection } from "@/services/customer-dashboard.service";
+import { minskDay, minskTimestamp } from "@/lib/minsk-time";
 
 export interface CheckData extends CustomerInspection {
   dateISO: string;
   time: string;
+}
+
+function normalizeStatus(value: string | null) {
+  const status = value?.trim() ?? "";
+  const key = status.toLowerCase().replace(/\s+/g, "");
+  if (key === "допущен") return "Допущен";
+  if (["недопущен", "отстранен", "отстранён"].includes(key)) return "Не допущен";
+  if (key === "ожидание") return "Ожидание";
+  if (key === "явиться") return "Явиться";
+  return status;
+}
+
+export function checkData(row: CustomerInspection): CheckData {
+  return {
+    ...row,
+    overall_status: normalizeStatus(row.overall_status),
+    medical_status: normalizeStatus(row.medical_status),
+    mechanic_status: normalizeStatus(row.mechanic_status),
+    dateISO: minskDay(row.requested_at),
+    time: minskTimestamp(row.requested_at)?.time ?? "—",
+  };
+}
+
+export function checkStats(checks: CheckData[]) {
+  const stats = { approved: 0, rejected: 0, pending: 0 };
+  for (const { overall_status: status } of checks) {
+    if (status === "Допущен") stats.approved++;
+    else if (status === "Не допущен") stats.rejected++;
+    else if (status === "Ожидание" || status === "Явиться") stats.pending++;
+  }
+  return stats;
 }
 
 // The journal is newest first. Archived drivers appear only on days they were inspected.

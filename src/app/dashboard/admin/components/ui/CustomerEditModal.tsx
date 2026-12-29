@@ -354,6 +354,10 @@ export default function CustomerModal({ isOpen, onClose, customer, onSave }: Cus
           </div>
           {dateField("contract_date", "Дата договора")}
         </div>
+        <p className="text-xs text-slate-600">
+          Для печати нужны номер и дата договора. При оформлении сегодняшним числом тарифы пунктов сохранятся
+          вместе с договором. Для другой даты потребуется указать тарифы из приложения № 2.
+        </p>
 
         <div className="grid grid-cols-2 gap-3">
           <div>

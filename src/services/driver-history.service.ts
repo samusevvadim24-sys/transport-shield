@@ -1,27 +1,41 @@
 import { supabase } from "@/lib/supabase";
 import type { DatabaseInspection } from "@/types/database.types";
+import { minskPeriod } from "@/lib/minsk-time";
+
+type Examiner = { login: string; surname: string };
+export type DriverHistoryEntry = DatabaseInspection & {
+  medical_examiner_name: string | null;
+  mechanic_examiner_name: string | null;
+  medical_examiner: Examiner | null;
+  mechanic_examiner: Examiner | null;
+};
 
 export async function fetchDriverInspectionHistory(
   driverId: number,
   startDate: string,
   endDate: string
-): Promise<{ data: DatabaseInspection[]; error: Error | null }> {
+): Promise<{ data: DriverHistoryEntry[]; error: Error | null }> {
   try {
-    const start = `${startDate}T00:00:00`;
-    const endDateObject = new Date(`${endDate}T00:00:00`);
-    endDateObject.setDate(endDateObject.getDate() + 1);
-    const endExclusive = `${endDateObject.getFullYear()}-${String(endDateObject.getMonth() + 1).padStart(2, "0")}-${String(endDateObject.getDate()).padStart(2, "0")}T00:00:00`;
-
-    const { data, error } = await supabase
-      .from("inspections")
-      .select("*")
-      .eq("driver_id", driverId)
-      .gte("requested_at", start)
-      .lt("requested_at", endExclusive)
-      .order("requested_at", { ascending: false });
-
-    if (error) return { data: [], error };
-    return { data: (data as DatabaseInspection[]) || [], error: null };
+    const { startIso, endIso } = minskPeriod(startDate, endDate);
+    if (!startIso || !endIso || startIso >= endIso) throw new Error("Некорректный период");
+    const rows: DriverHistoryEntry[] = [];
+    const size = 500;
+    for (;;) {
+      const { data, error } = await supabase
+        .from("inspections")
+        .select(`*, medical_examiner:users!inspections_medical_examiner_id_fkey(login,surname),
+          mechanic_examiner:users!inspections_mechanic_examiner_id_fkey(login,surname)`)
+        .eq("driver_id", driverId)
+        .gte("requested_at", startIso)
+        .lt("requested_at", endIso)
+        .order("requested_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(rows.length, rows.length + size - 1)
+        .overrideTypes<DriverHistoryEntry[], { merge: false }>();
+      if (error) return { data: [], error };
+      rows.push(...data);
+      if (data.length < size) return { data: rows, error: null };
+    }
   } catch (error) {
     return {
       data: [],

@@ -1,6 +1,6 @@
 import { Check, ChevronRight, X } from "lucide-react";
 import type { Inspection } from "@/types/database.types";
-import { InspectionWait } from "../../../InspectionWait";
+import { InspectionWait, useCurrentInspection } from "../../../InspectionWait";
 
 export function Status({ value }: { value: string }) {
   return (
@@ -31,7 +31,8 @@ function Stage({ role, status, time, examiner }: {
     </span>
   );
 }
-export function CheckRow({ item, selected, open }: { item: Inspection; selected: boolean; open: () => void }) {
+export function CheckRow({ item: record, selected, open }: { item: Inspection; selected: boolean; open: () => void }) {
+  const item = useCurrentInspection(record);
   const [day, time] = item.date.split(", ");
   return (
     <button className="entry" aria-expanded={selected} onClick={open}>
@@ -42,7 +43,7 @@ export function CheckRow({ item, selected, open }: { item: Inspection; selected:
         <strong className={item.isBlacklisted ? "danger" : ""}>{item.driver}</strong>
         {item.isBlacklisted && <small className="danger">Примечание</small>}
         <small>{item.customer}</small>
-        {item.status === "Ожидание" && <InspectionWait since={item.dateISO} />}
+        {(item.status === "Ожидание" || item.status === "Явиться") && <InspectionWait since={item.dateISO} />}
       </span>
       <span className="plate">
         {item.car.number}

@@ -71,6 +71,18 @@ function pointFields(point: InspectionPoint | null): PointFields {
   };
 }
 
+function organizationFields(v: SystemSettings) {
+  return {
+    organization_name: v.organization_name.trim(),
+    organization_address: v.organization_address.trim(),
+    organization_bank_account: v.organization_bank_account.trim(),
+    organization_unp: v.organization_unp.trim(),
+    organization_phone: v.organization_phone.trim(),
+    organization_email: v.organization_email.trim(),
+    organization_director_name: v.organization_director_name.trim(),
+  };
+}
+
 const inputClass = "field";
 
 function Field({
@@ -167,73 +179,39 @@ export default function AdminSettingsTab() {
   };
 
   const save = async () => {
-    if (!selectedId) {
+    if (section === 0 && !selectedId) {
       setMsg("Сначала добавьте пункт осмотра");
       return;
     }
-    if (!v.inspection_point_name.trim()) {
+    if (section === 0 && !v.inspection_point_name.trim()) {
       setMsg("Укажите название пункта осмотра");
       return;
     }
-    if (!validPrices(v.medical_exam_price, v.mechanic_exam_price)) {
+    if (section === 0 && !validPrices(v.medical_exam_price, v.mechanic_exam_price)) {
       setMsg(priceError);
       return;
     }
     setSaving(true);
     setMsg("");
-    const {
-      inspection_point_name,
-      inspection_point_address,
-      medical_exam_price,
-      mechanic_exam_price,
-      organization_name,
-      organization_address,
-      organization_bank_account,
-      organization_unp,
-      organization_phone,
-      organization_email,
-      organization_director_name,
-    } = v;
     try {
-      const [pointResult, orgResult] = await Promise.all([
-        updateInspectionPointSettings(selectedId, {
-          name: inspection_point_name,
-          address: inspection_point_address,
-          medical_exam_price,
-          mechanic_exam_price,
-        }),
-        updateSystemSettings({
-          organization_name,
-          organization_address,
-          organization_bank_account,
-          organization_unp,
-          organization_phone,
-          organization_email,
-          organization_director_name,
-        }),
-      ]);
-      const error = pointResult.error || orgResult.error;
-      if (!error) {
-        const updatedPoint = pointResult.data;
-        let nextV = v;
-        if (updatedPoint) {
-          setPoints((current) => current.map((point) => (point.id === updatedPoint.id ? updatedPoint : point)));
-          nextV = { ...v, ...pointFields(updatedPoint) };
-          setV(nextV);
-        }
-        setSaved(nextV);
-        if (selectedId === adminPointId) {
-          const savedPoint = updatedPoint ?? points.find((point) => point.id === selectedId) ?? null;
-          if (savedPoint) {
-            notifyPointUpdated({
-              ...savedPoint,
-              name: savedPoint.name.trim(),
-              address: savedPoint.address.trim(),
-            });
-          }
-        }
+      if (section === 1) {
+        const fields = organizationFields(v);
+        const { error } = await updateSystemSettings(fields);
+        if (error) return setMsg(error.message);
+        setSaved((prev) => ({ ...prev, ...fields }));
+        setV((prev) => ({ ...prev, ...fields }));
+      } else if (selectedId) {
+        const { data: updatedPoint, error } = await updateInspectionPointSettings(selectedId, {
+          name: v.inspection_point_name, address: v.inspection_point_address,
+          medical_exam_price: v.medical_exam_price, mechanic_exam_price: v.mechanic_exam_price,
+        });
+        if (error || !updatedPoint) return setMsg(error?.message || "Не удалось сохранить пункт осмотра");
+        setPoints((current) => current.map((point) => (point.id === updatedPoint.id ? updatedPoint : point)));
+        setSaved((prev) => ({ ...prev, ...pointFields(updatedPoint) }));
+        setV((prev) => ({ ...prev, ...pointFields(updatedPoint) }));
+        if (selectedId === adminPointId) notifyPointUpdated(updatedPoint);
       }
-      setMsg(error ? error.message : "Настройки сохранены");
+      setMsg("Настройки сохранены");
     } catch {
       setMsg("Сбой соединения. Проверьте сохранённые данные.");
     } finally {
@@ -387,7 +365,7 @@ export default function AdminSettingsTab() {
           {sections.map((label, i) => {
             const Icon = icons[i];
             return (
-              <button key={label} aria-current={section === i ? "page" : undefined} onClick={() => select(i)}>
+              <button key={label} disabled={saving} aria-current={section === i ? "page" : undefined} onClick={() => { select(i); setMsg(""); }}>
                 <Icon size={20} />
                 {label}
               </button>
@@ -570,6 +548,15 @@ export default function AdminSettingsTab() {
                       placeholder="Название организации"
                     />
                   </Field>
+                  <Field label="Юридический адрес исполнителя" className="sm:col-span-2">
+                    <input
+                      className={inputClass}
+                      name="organization_address"
+                      value={v.organization_address}
+                      onChange={(e) => set("organization_address", e.target.value)}
+                      placeholder="Юридический адрес организации"
+                    />
+                  </Field>
                   <Field label="Имя директора">
                     <input
                       className={inputClass}
@@ -660,7 +647,7 @@ export default function AdminSettingsTab() {
                     setPw({ current: "", next: "", repeat: "" });
                     setPmsg("");
                   } else {
-                    setV(saved);
+                    setV((prev) => ({ ...prev, ...(section === 1 ? organizationFields(saved) : pointFields(selectedPoint)) }));
                     setMsg("");
                   }
                 }}

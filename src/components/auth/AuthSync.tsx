@@ -2,68 +2,34 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AuthService } from "@/services/auth.service";
-
-const DASHBOARD_BY_ROLE = {
-  admin: "/dashboard/admin",
-  customer: "/dashboard/customer",
-  driver: "/dashboard/driver",
-  medic: "/dashboard/employee",
-  mechanic: "/dashboard/employee",
-} as const;
-
-function getDashboardPath(role: string | undefined) {
-  if (!role) return null;
-  return DASHBOARD_BY_ROLE[role as keyof typeof DASHBOARD_BY_ROLE] ?? null;
-}
+import { AUTH_CHANGE_EVENT, AuthService, getDashboardPath } from "@/services/auth.service";
 
 export default function AuthSync() {
   const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
-    let disposed = false;
+    const isDashboard = pathname.startsWith("/dashboard/");
+    if (!isDashboard && pathname !== "/" && pathname !== "/login") return;
 
-    const syncRoute = async () => {
-      const session = await AuthService.getServerSession();
-      if (disposed) return;
-
-      const isPublic = pathname === "/" || pathname === "/login";
-      const isDashboard = pathname.startsWith("/dashboard/");
-
-      if (!session) {
+    // Login and logout already navigate after the server changes the cookie.
+    // Discard the old route check instead of starting a competing navigation.
+    let current = true;
+    const invalidate = () => { current = false; };
+    window.addEventListener(AUTH_CHANGE_EVENT, invalidate);
+    void AuthService.getServerSession().then((session) => {
+      if (!current) return;
+      const dashboard = getDashboardPath(session?.role);
+      if (!dashboard) {
         if (isDashboard) router.replace("/login");
-        return;
+      } else if (pathname !== dashboard && !pathname.startsWith(`${dashboard}/`)) {
+        router.replace(dashboard);
       }
-
-      const dashboardPath = getDashboardPath(session.role);
-      if (!dashboardPath) {
-        await AuthService.logout();
-        if (!disposed) router.replace("/login");
-        return;
-      }
-
-      if (isPublic) {
-        router.replace(dashboardPath);
-        return;
-      }
-
-      if (isDashboard && !pathname.startsWith(dashboardPath)) {
-        router.replace(dashboardPath);
-      }
-    };
-
-    void syncRoute();
-
-    const handleAuthChange = () => {
-      void syncRoute();
-    };
-
-    window.addEventListener("ts-auth-change", handleAuthChange);
+    });
 
     return () => {
-      disposed = true;
-      window.removeEventListener("ts-auth-change", handleAuthChange);
+      invalidate();
+      window.removeEventListener(AUTH_CHANGE_EVENT, invalidate);
     };
   }, [pathname, router]);
 

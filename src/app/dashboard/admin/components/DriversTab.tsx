@@ -19,6 +19,9 @@ import { Modal } from "../../Modal";
 import DeleteDriverModal from "../components/ui/DeleteDriverModal";
 
 import { LoadingDialog } from "./ui/MobileTools";
+import { daysUntil } from "@/lib/minsk-time";
+import { useMinskToday } from "../../useMinskToday";
+import { toISO } from "@/app/utils/dates";
 
 const DriverModal = dynamic(() => import("../components/ui/DriverEditModal"), { loading: LoadingDialog });
 const DriverHistoryModal = dynamic(() => import("../components/ui/DriverHistoryModal"), { loading: LoadingDialog });
@@ -31,16 +34,9 @@ function formatDate(value: string | null | undefined): string {
   return `${day}.${month}.${year}`;
 }
 
-function getExpiryClass(value: string | null | undefined): string {
-  if (!value) return "text-slate-800";
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return "text-slate-800";
-
-  const today = new Date();
-  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  const expiryUtc = Date.UTC(year, month - 1, day);
-  const diffDays = Math.round((expiryUtc - todayUtc) / 86400000);
-
+function getExpiryClass(value: string | null | undefined, today: string): string {
+  const diffDays = daysUntil(value, today);
+  if (diffDays === null) return "text-slate-800";
   if (diffDays < 0) return "text-red-600";
   if (diffDays <= 3) return "text-amber-600";
   return "text-slate-800";
@@ -54,6 +50,7 @@ export default function DriversTab({
   readOnly?: boolean;
 }) {
   const [profile, setProfile] = useState<Driver | null>(null);
+  const today = toISO(useMinskToday());
   const options = useRef<Promise<CustomerOption[]> | null>(null);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
@@ -100,7 +97,7 @@ export default function DriversTab({
     setFailed(false);
     try {
       const [{ drivers: data, totalCount }, customerOptions] = await Promise.all([
-        fetchDrivers({ currentPage, search: debouncedSearch, filter }),
+        fetchDrivers({ currentPage, search: debouncedSearch, filter, today }),
         readOnly ? Promise.resolve([] as CustomerOption[]) : (options.current ??= fetchDriverCustomers()),
       ]);
       if (requestId !== latestRequestId.current) return;
@@ -118,7 +115,7 @@ export default function DriversTab({
     } finally {
       if (requestId === latestRequestId.current) setLoading(false);
     }
-  }, [currentPage, debouncedSearch, filter, readOnly]);
+  }, [currentPage, debouncedSearch, filter, readOnly, today]);
   useEffect(() => {
     loadData();
   }, [loadData]);
@@ -139,7 +136,7 @@ export default function DriversTab({
   const handleSaveDriver = async (formData: DriverFormData): Promise<string | void> => {
     try {
       if (editingDriver) {
-        const { error } = await updateDriver(editingDriver.id, formData, editingDriver.user_id);
+        const { error } = await updateDriver(editingDriver.id, formData);
         if (error) return `Не удалось обновить данные водителя: ${error.message}`;
       } else {
         const { error } = await createDriver(formData);
@@ -161,7 +158,7 @@ export default function DriversTab({
     setDeleteLoading(true);
     setDeleteError(null);
     try {
-      const { error } = await deleteDriverRecord(deletingDriver.id, deletingDriver.user_id);
+      const { error } = await deleteDriverRecord(deletingDriver.id);
       if (error) {
         setDeleteError(error.message || "Не удалось удалить водителя. Попробуйте ещё раз.");
         return;
@@ -191,7 +188,7 @@ export default function DriversTab({
     setDeleteError(null);
   };
   function expiry(value?: string | null) {
-    const tone = getExpiryClass(value);
+    const tone = getExpiryClass(value, today);
     return (
       <span className="expiry">
         {formatDate(value)}

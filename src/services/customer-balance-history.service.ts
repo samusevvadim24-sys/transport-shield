@@ -2,6 +2,8 @@ import { supabase } from "@/lib/supabase";
 import { DatabaseCustomer, DatabaseCustomerBalanceTransaction } from "../types/database.types";
 
 export type CustomerInspectionCharge = DatabaseCustomerBalanceTransaction & {
+  driver_id: number | null;
+  reverses_transaction_id: number | null;
   billed_point_id: number | null;
   billed_point_name: string | null;
   billed_component: "medical" | "mechanic" | null;
@@ -25,10 +27,12 @@ export async function findCustomerForHistory(name: string, number?: string | nul
   return { customer: (data as DatabaseCustomer | null) ?? null, error: null };
 }
 
-export async function fetchCustomerInspectionCharges(customerId: number) {
-  const response = await fetch(`/api/inspection-charges?customerId=${customerId}`);
+export async function fetchCustomerInspectionCharges(customerId: number, month?: string, signal?: AbortSignal) {
+  const query = new URLSearchParams({ customerId: String(customerId) });
+  if (month) query.set("month", month);
+  const response = await fetch(`/api/inspection-charges?${query}`, { cache: "no-store", signal });
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error || "Не удалось загрузить списания");
+  if (!response.ok) throw new Error(body.error || "Не удалось загрузить списания и возвраты");
   return body as CustomerInspectionCharge[];
 }
 

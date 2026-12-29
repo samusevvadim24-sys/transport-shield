@@ -1,15 +1,34 @@
-export type DriverStatus =
-  | "Допущен"
-  | "Ожидание"
-  | "Не допущен"
-  | "Отстранен"
-  | "Явиться"
-  | string;
+import { isWaiting, INSPECTION_LIFETIME, requestDeadline } from "@/lib/inspection-deadline";
+export { currentCheck, requestDeadline } from "@/lib/inspection-deadline";
 
 export type DriverCheckStatus = {
   overall_status?: string;
   inspection_points?: { name?: string | null; address?: string | null } | null;
 };
+
+type TimedCheck = DriverCheckStatus & {
+  requested_at?: string;
+  created_at?: string;
+  completed_at?: string | null;
+  medical_date?: string | null;
+  mechanic_date?: string | null;
+};
+
+export function cooldownDeadline(check: TimedCheck | null) {
+  if (!check || isWaiting(check.overall_status) || check.overall_status === "Аннулирован" || check.overall_status === "Просрочен") return null;
+  const completed = Date.parse(check.completed_at || "") || Math.max(
+    Date.parse(check.medical_date || "") || 0, Date.parse(check.mechanic_date || "") || 0,
+  ) || Date.parse(check.requested_at || check.created_at || "");
+  return Number.isFinite(completed) ? completed + INSPECTION_LIFETIME : null;
+}
+
+export function remainingCooldown(check: TimedCheck | null, now: number) {
+  if (check && isWaiting(check.overall_status)) {
+    const deadline = requestDeadline(check);
+    return deadline !== null && deadline <= now ? 0 : null;
+  }
+  return Math.max(0, (cooldownDeadline(check) ?? 0) - now);
+}
 
 export function getDisplayStatus(check: DriverCheckStatus): string {
   const status = check.overall_status;

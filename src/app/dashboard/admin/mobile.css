@@ -15,6 +15,21 @@
 }
 .admin-space .more-records { width: 100%; margin-top: 8px; }
 
+/* The breathalyzer uses a read-only display. Landscape tablets and other
+   touch screens also need the keypad, regardless of viewport width. */
+@media screen and (max-width: 900px), screen and (any-pointer: coarse) {
+  .admin-space .touch-keys {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 9px;
+    font-size: 17px;
+  }
+  .admin-space .touch-keys button { border-radius: 12px; min-height: 46px; background: var(--tint); font-weight: 650; }
+  .admin-space .touch-keys button:active { background: var(--ink); color: var(--paper); }
+  .admin-space .touch-keys button:nth-child(10) { font-size: 13px; }
+}
+
 @media screen and (max-width: 900px) {
   .desk:has(> .admin-space) {
     --scale: 1;
@@ -313,19 +328,15 @@
     & .customer-picker > .absolute { position: static; overscroll-behavior: contain; max-height: 180px; box-shadow: none; }
     & .customer-picker button { min-height: 48px; border-bottom: var(--stroke); }
     & .customer-picker button span:first-child { white-space: normal; }
-    & .period-shortcuts, & .date-range, & .touch-keys {
+    & .period-shortcuts, & .date-range {
       display: grid;
       grid-template-columns: repeat(3,minmax(0,1fr));
       gap: 7px;
     }
-    & .period-shortcuts button, & .touch-keys button { border-radius: 12px; min-height: 46px; background: var(--tint); font-weight: 650; }
-    & .touch-keys { margin-top: 9px; font-size: 17px; }
-    & .touch-keys button:active { background: var(--ink); color: var(--paper); }
-    & .touch-keys button:nth-child(10) { font-size: 13px; }
-    & .exam-stage .key-hint { display: none; }
+    & .period-shortcuts button { border-radius: 12px; min-height: 46px; background: var(--tint); font-weight: 650; }
     & .exam-stage #alcohol { text-align: center; font-size: 24px; letter-spacing: .08em; }
     & .exam-stage :is(.text-xs,label) { font-size: 14px; }
-    & .exam-stage label:has(:checked) { border-color: var(--red); }
+    & .exam-stage label:has(input[type=checkbox]:checked) { border-color: var(--red); }
     & .exam-stage input[type=checkbox] { accent-color: var(--red); }
     & .date-range { grid-template-columns: repeat(2,minmax(0,1fr)); margin-block: 16px 6px; }
     & .date-range label { min-width: 0; color: var(--muted); }

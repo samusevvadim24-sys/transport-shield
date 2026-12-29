@@ -1,21 +1,5 @@
-import type { Inspection } from "@/types/database.types";
+import type { JournalPage } from "@/lib/inspection-journal";
 import type { InspectionResultPayload } from "@/services/customer-tab.service";
-
-export interface EmployeeJournalCounts {
-  "Все": number;
-  "Допущен": number;
-  "Ожидание": number;
-  "Не допущен": number;
-  "Явиться": number;
-  "Аннулирован": number;
-}
-
-export interface EmployeeJournalResponse {
-  inspections: Inspection[];
-  totalCount: number;
-  counts: EmployeeJournalCounts;
-  pageSize: number;
-}
 
 export interface EmployeeJournalParams {
   currentPage: number;
@@ -25,7 +9,7 @@ export interface EmployeeJournalParams {
   search: string;
 }
 
-export async function fetchEmployeeInspections(params: EmployeeJournalParams): Promise<EmployeeJournalResponse> {
+export async function fetchEmployeeInspections(params: EmployeeJournalParams): Promise<JournalPage> {
   const query = new URLSearchParams();
   query.set("page", String(params.currentPage));
   if (params.statusFilter) query.set("status", params.statusFilter);
@@ -37,7 +21,7 @@ export async function fetchEmployeeInspections(params: EmployeeJournalParams): P
     credentials: "include",
     cache: "no-store",
   });
-  let body: Partial<EmployeeJournalResponse> & { error?: string } = {};
+  let body: Partial<JournalPage> & { error?: string } = {};
   try {
     body = await response.json();
   } catch {}
@@ -53,9 +37,11 @@ export async function fetchEmployeeInspections(params: EmployeeJournalParams): P
       "Ожидание": Number(body.counts?.["Ожидание"] ?? 0),
       "Не допущен": Number(body.counts?.["Не допущен"] ?? 0),
       "Явиться": Number(body.counts?.["Явиться"] ?? 0),
+      "Просрочен": Number(body.counts?.["Просрочен"] ?? 0),
       "Аннулирован": Number(body.counts?.["Аннулирован"] ?? 0),
     },
     pageSize: Number(body.pageSize ?? 30),
+    refreshAfterMs: body.refreshAfterMs ?? null,
   };
 }
 

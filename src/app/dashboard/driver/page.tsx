@@ -1,12 +1,10 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { Notice } from "../Modal";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthService } from "@/services/auth.service";
-import { DriverDashboardService, DriverData } from "@/services/driver-dashboard.service";
+import { DriverDashboardService, type DriverCheck, type DriverData } from "@/services/driver-dashboard.service";
 import { Wait } from "../Desk";
 import DriverHeader from "./components/DriverHeader";
 import DriverCalendar from "./components/DriverCalendar";
@@ -14,50 +12,32 @@ import DriverActionBlock from "./components/DriverActionBlock";
 import DriverHistory from "./components/DriverHistory";
 import DriverSidebar from "./components/DriverSidebar";
 import DriverWarnings, { DocWarning } from "./components/DriverWarnings";
-import { getDisplayStatus, getStatusDot } from "./utils";
+import { cooldownDeadline, currentCheck, getDisplayStatus, getStatusDot, remainingCooldown, requestDeadline } from "./utils";
+import { daysUntil, formatCalendarDate, formatMinskDateTime, minskDay, minskTimestamp } from "@/lib/minsk-time";
+import { isSameDay, toISO } from "@/app/utils/dates";
+import { useMinskToday } from "../useMinskToday";
+import { useInspectionClock } from "../InspectionWait";
 
-const parseDate = (value: any): Date | null => {
-  if (!value) return null;
-  if (value instanceof Date) return value;
-  const str = String(value).trim();
-  if (/^\d{2}\.\d{2}\.\d{4}/.test(str)) {
-    const [day, month, year] = str.split(/[.\s:]/);
-    return new Date(Number(year), Number(month) - 1, Number(day));
-  }
-  const date = new Date(str);
-  return Number.isNaN(date.getTime()) ? null : date;
-};
 export default function DriverPage() {
   const router = useRouter();
   const [notice, setNotice] = useState("");
   const [driver, setDriver] = useState<DriverData | null>(null);
   const [loadingDriver, setLoadingDriver] = useState(true);
+  const [profileFailed, setProfileFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [latestCheck, setLatestCheck] = useState<any>(null);
-  const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
-  const [selectedDateChecks, setSelectedDateChecks] = useState<any[]>([]);
-  const [monthChecks, setMonthChecks] = useState<Record<string, number>>({});
-  const [allChecks, setAllChecks] = useState<any[]>([]);
+  const [allChecks, setAllChecks] = useState<DriverCheck[] | null>(null);
+  const [checksFailed, setChecksFailed] = useState(false);
+  const pending = useRef<AbortController | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [summonCheck, setSummonCheck] = useState<any>(null);
-  const today = useMemo(() => new Date(), []);
-  const [selectedDate, setSelectedDate] = useState(today);
-  const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
-  const scope = String((driver as any)?.inspection_scope || "both").toLowerCase();
+  const today = useMinskToday();
+  const [pickedDate, setPickedDate] = useState<Date | null>(null);
+  const [pickedMonth, setPickedMonth] = useState<Date | null>(null);
+  const selectedDate = pickedDate ?? today;
+  const viewDate = pickedMonth ?? today;
+  const scope = driver?.inspection_scope ?? "both";
   const hasMedical = scope === "both" || scope === "medical";
   const hasMechanic = scope === "both" || scope === "mechanic";
-  const iso = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-  const daysLeft = useCallback(
-    (value: any) => {
-      const date = parseDate(value);
-      if (!date) return null;
-      const a = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-      const b = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-      return Math.ceil((b - a) / 86400000);
-    },
-    [today],
-  );
+  const daysLeft = useCallback((value: string) => daysUntil(value, toISO(today)), [today]);
   const currentWarnings = useMemo<DocWarning[]>(() => {
     if (!driver) return [];
     const docs = [
@@ -69,28 +49,11 @@ export default function DriverPage() {
     return docs.flatMap(([name, value]) => {
       const left = daysLeft(value);
       return left !== null && left <= 3
-        ? [{ name, date: String(value), daysLeft: left, expired: left < 0 }]
+        ? [{ name, date: formatCalendarDate(value) || value, daysLeft: left, expired: left < 0 }]
         : [];
     });
   }, [driver, daysLeft]);
   const hasExpiredDocs = currentWarnings.some((w) => w.expired);
-  const completionTime = useCallback(
-    (check: any) => {
-      if (check.completed_at) {
-        const completed = new Date(check.completed_at).getTime();
-        if (Number.isFinite(completed)) return completed;
-      }
-      const values = [
-        hasMedical && check.medical_date ? new Date(check.medical_date).getTime() : 0,
-        hasMechanic && check.mechanic_date ? new Date(check.mechanic_date).getTime() : 0,
-      ].filter(Number.isFinite);
-      const max = Math.max(...values, 0);
-      if (max > 0) return max;
-      const requested = new Date(check.requested_at || check.created_at || 0).getTime();
-      return Number.isFinite(requested) ? requested : Date.now();
-    },
-    [hasMedical, hasMechanic],
-  );
   useEffect(() => {
     let active = true;
     const initial = async () => {
@@ -100,11 +63,11 @@ export default function DriverPage() {
           if (active) router.replace("/login");
           return;
         }
-        const data = await DriverDashboardService.getDriverByNumber(session.login);
+        const data = await DriverDashboardService.getDriver(session);
         if (active) setDriver(data);
       } catch (e) {
         console.error("Ошибка загрузки водителя:", e);
-        if (active) router.replace("/login");
+        if (active) setProfileFailed(true);
       } finally {
         if (active) setLoadingDriver(false);
       }
@@ -114,107 +77,99 @@ export default function DriverPage() {
       active = false;
     };
   }, [router]);
-  useEffect(() => {
+  const refreshChecks = useCallback(async () => {
     if (!driver) return;
-    const unsubscribe = DriverDashboardService.subscribeToChecks(driver.id, (inspections) =>
-      setAllChecks(inspections),
-    );
-    return unsubscribe;
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
+    try {
+      const rows = await DriverDashboardService.getChecks(driver.id, request.signal);
+      if (request.signal.aborted) return;
+      setAllChecks(rows);
+      setChecksFailed(false);
+    } catch (error) {
+      if (request.signal.aborted) return;
+      console.error("Ошибка загрузки осмотров:", error);
+      setChecksFailed(true);
+    } finally {
+      if (pending.current === request) pending.current = null;
+    }
   }, [driver]);
   useEffect(() => {
-    const target = iso(selectedDate);
-    const selected = allChecks
-      .filter((check) => iso(new Date(check.requested_at || check.created_at)) === target)
-      .sort(
-        (a, b) =>
-          new Date(b.requested_at || b.created_at).getTime() -
-          new Date(a.requested_at || a.created_at).getTime(),
-      );
-    const counts: Record<string, number> = {};
-    let latest: any = null;
-    let maxTime = 0;
-    let summon: any = null;
-    for (const check of allChecks) {
-      const date = new Date(check.requested_at || check.created_at);
-      if (Number.isNaN(date.getTime())) continue;
-      const key = iso(date);
-      counts[key] = (counts[key] || 0) + 1;
-      if (date.getTime() > maxTime) {
-        maxTime = date.getTime();
-        latest = check;
-      }
-      if (!summon && check.overall_status === "Явиться" && check.summon && !check.summon_acknowledged) {
-        summon = check;
-      }
-    }
-    setSelectedDateChecks(selected);
-    setMonthChecks(counts);
-    setLatestCheck(latest);
-    setSummonCheck(summon);
-  }, [allChecks, selectedDate]);
-  useEffect(() => {
-    if (!latestCheck || latestCheck.overall_status === "Просрочен") {
-      setTimeRemaining(0);
-      return;
-    }
-    const status = latestCheck.overall_status;
-    if (status === "Ожидание" || status === "Явиться") {
-      setTimeRemaining(null);
-      return;
-    }
-    const update = () => {
-      const completedAt = completionTime(latestCheck);
-      const left = Math.max(0, 12 * 60 * 60 * 1000 - (Date.now() - completedAt));
-      setTimeRemaining(left);
+    if (!driver) return;
+    const unsubscribe = DriverDashboardService.subscribeToChecks(driver.id, refreshChecks);
+    return () => {
+      pending.current?.abort();
+      unsubscribe();
     };
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [latestCheck, completionTime]);
+  }, [driver, refreshChecks]);
+
+  // The query returns newest first. Only a single active request is allowed.
+  const latest = allChecks?.[0] ?? null;
+  const deadline = latest && requestDeadline(latest);
+  const now = useInspectionClock(deadline ?? cooldownDeadline(latest), deadline == null);
+  const latestCheck = latest && currentCheck(latest, now);
+  const timeRemaining = remainingCooldown(latestCheck, now);
+  const summonCheck = latestCheck?.overall_status === "Явиться" && latestCheck.summon && !latestCheck.summon_acknowledged
+    ? latestCheck : null;
+  const { monthChecks, selectedDateChecks } = useMemo(() => {
+    const target = toISO(selectedDate);
+    const monthChecks: Record<string, number> = {};
+    const selectedDateChecks: DriverCheck[] = [];
+    for (const check of allChecks ?? []) {
+      const day = minskDay(check.requested_at || check.created_at);
+      monthChecks[day] = (monthChecks[day] || 0) + 1;
+      if (day === target) selectedDateChecks.push(currentCheck(check, now));
+    }
+    return { monthChecks, selectedDateChecks };
+  }, [allChecks, selectedDate, now]);
+
+  function applyAction(update: (rows: DriverCheck[]) => DriverCheck[]) {
+    // A read started before this write can still contain the old request or acknowledgement.
+    if (pending.current) void refreshChecks();
+    setAllChecks((rows) => update(rows ?? []));
+    setChecksFailed(false);
+  }
+
   const requestInspection = async () => {
-    if (!driver || hasExpiredDocs || timeRemaining !== 0) return;
+    if (!driver || !allChecks || checksFailed || isSubmitting || hasExpiredDocs || timeRemaining !== 0) return;
     setIsSubmitting(true);
     try {
-      await DriverDashboardService.createInspection(driver.id);
+      const created = await DriverDashboardService.createInspection(driver.id);
+      applyAction((rows) => rows.some((row) => row.id === created.id) ? rows : [created, ...rows]);
     } catch (error) {
-      console.error("Ошибка при отправке запроса:", error);
-      setNotice("Произошла ошибка при отправке запроса. Пожалуйста, попробуйте снова");
+      setNotice(error instanceof Error ? error.message : "Не удалось отправить заявку. Попробуйте снова.");
+      void refreshChecks();
     } finally {
       setIsSubmitting(false);
     }
   };
-  const sameDay = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  const dateTime = (v?: string) =>
-    v
-      ? new Date(v).toLocaleString("ru-RU", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "—";
-  const time = (v?: string) =>
-    v ? new Date(v).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "";
   const selectedLabel = selectedDate.toLocaleDateString("ru-RU", {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
-  const handleLogout = () => {
-    void AuthService.logout();
-    router.push("/login");
+  const handleLogout = async () => {
+    await AuthService.logout();
+    router.replace("/login");
   };
   const handleAcknowledgeSummon = async (id: number) => {
+    if (!driver || isSubmitting || (deadline != null && Date.now() >= deadline)) return;
+    setIsSubmitting(true);
     try {
-      await DriverDashboardService.acknowledgeSummon(id);
-      setSummonCheck(null);
+      await DriverDashboardService.acknowledgeSummon(driver.id, id);
+      applyAction((rows) => rows.map((row) => row.id === id && row.overall_status === "Явиться"
+        ? { ...row, summon_acknowledged: true } : row));
     } catch (error) {
-      console.error("Ошибка подтверждения вызова:", error);
+      setNotice(error instanceof Error ? error.message : "Не удалось подтвердить вызов");
+      void refreshChecks();
+    } finally {
+      setIsSubmitting(false);
     }
   };
   if (loadingDriver) return <Wait full>Загрузка данных водителя…</Wait>;
+  if (profileFailed) return <div role="alert" className="wait whole">Не удалось загрузить данные водителя.
+    <button className="pill" onClick={() => window.location.reload()}>Повторить</button></div>;
   if (!driver)
     return (
       <div role="alert" className="wait whole">
@@ -236,7 +191,7 @@ export default function DriverPage() {
             {driver.customerName} · Таб. № <span className="font-mono font-medium">{driver.driver_id}</span>
           </p>
         </div>
-        {summonCheck && (
+        {summonCheck && !checksFailed && (
           <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
             <span className="mt-0.5 text-amber-600">!</span>
             <div className="min-w-0 flex-1">
@@ -247,6 +202,7 @@ export default function DriverPage() {
                 {getDisplayStatus(summonCheck)}
               </p>
               <button
+                disabled={isSubmitting}
                 onClick={() => handleAcknowledgeSummon(summonCheck.id)}
                 className="mt-3 rounded-lg bg-amber-200 px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-300"
               >
@@ -269,11 +225,18 @@ export default function DriverPage() {
               selectedDate={selectedDate}
               today={today}
               monthChecks={monthChecks}
-              onDateSelect={setSelectedDate}
-              onPrev={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
-              onNext={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))}
+              onDateSelect={(date) => setPickedDate(isSameDay(date, today) ? null : date)}
+              onPrev={() => setPickedMonth(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
+              onNext={() => {
+                const next = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
+                setPickedMonth(next.getFullYear() === today.getFullYear() && next.getMonth() === today.getMonth() ? null : next);
+              }}
             />
-            {sameDay(selectedDate, today) && (
+            {checksFailed ? (
+              <div role="alert" className="wait">Не удалось загрузить осмотры.
+                <button className="pill" onClick={refreshChecks}>Повторить</button>
+              </div>
+            ) : !allChecks ? <Wait>Загрузка осмотров…</Wait> : isSameDay(selectedDate, today) && (
               <DriverActionBlock
                 latestCheck={latestCheck}
                 hasExpiredDocs={hasExpiredDocs}
@@ -282,15 +245,15 @@ export default function DriverPage() {
                 onRequest={requestInspection}
               />
             )}
-            <DriverHistory
+            {allChecks && !checksFailed && <DriverHistory
               checks={selectedDateChecks}
               hasMedical={hasMedical}
               hasMechanic={hasMechanic}
               selectedLabel={selectedLabel}
               statusDot={getStatusDot}
-              dateTime={dateTime}
-              time={time}
-            />
+              dateTime={formatMinskDateTime}
+              time={(value) => minskTimestamp(value)?.time ?? "—"}
+            />}
           </div>
         </div>
       </main>

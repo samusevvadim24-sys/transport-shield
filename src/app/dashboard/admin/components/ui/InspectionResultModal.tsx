@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { Wine, Wrench, Activity } from "lucide-react";
 import { Modal } from "../../../Modal";
+import { useInspectionClock } from "../../../InspectionWait";
+import { inspectionDeadline } from "@/lib/inspection-deadline";
 import type { Inspection } from "@/types/database.types";
 import { completeInspection, correctInspection } from "@/services/customer-tab.service";
 import { completeInspectionStage } from "@/services/employee.service";
@@ -39,22 +41,13 @@ export default function InspectionResultModal({
   employeeRole,
 }: InspectionResultModalProps) {
   const initialIssues = inspection?.mechanicReasons ?? [];
-  const [systolic, setSystolic] = useState(() => {
-    if (inspection?.bloodPressureSystolic != null) return String(inspection.bloodPressureSystolic);
-    return mode === "complete" ? "120" : "";
-  });
-  const [diastolic, setDiastolic] = useState(() => {
-    if (inspection?.bloodPressureDiastolic != null) return String(inspection.bloodPressureDiastolic);
-    return mode === "complete" ? "80" : "";
-  });
-  const [alcoholDigits, setAlcoholDigits] = useState(() => {
-    if (inspection?.alcohol != null) return String(Math.round(Number(inspection.alcohol) * 100));
-    return mode === "complete" ? "0" : "";
-  });
-  const [drug, setDrug] = useState<boolean | null>(() => {
-    if (typeof inspection?.drugIntoxication === "boolean") return inspection.drugIntoxication;
-    return mode === "complete" ? false : null;
-  });
+  const previous = mode === "correct" ? inspection : null;
+  const [systolic, setSystolic] = useState(String(previous?.bloodPressureSystolic ?? ""));
+  const [diastolic, setDiastolic] = useState(String(previous?.bloodPressureDiastolic ?? ""));
+  const [drug, setDrug] = useState<boolean | null>(previous?.drugIntoxication ?? null);
+  // A saved reading is displayed until edited. It never occupies a digit of a new reading.
+  const [typedDigits, setTypedDigits] = useState<string | null>(null);
+  const alcoholDigits = typedDigits ?? (previous?.alcohol == null ? "" : String(Math.round(previous.alcohol * 100)));
   const [reasons, setReasons] = useState<DefectState>(() => ({
     firstAidKit: initialIssues.includes("Отсутствие аптечки"),
     extinguisher: initialIssues.includes("Отсутствие огнетушителя"),
@@ -66,6 +59,10 @@ export default function InspectionResultModal({
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const deadline = isOpen && mode === "complete" ? inspectionDeadline(inspection?.dateISO) : null;
+  const now = useInspectionClock(deadline);
+  const expired = deadline != null && now >= deadline;
+  const expiryMessage = "Срок действия заявки истёк. Оформить результат можно только по новой заявке.";
 
   if (!isOpen || !inspection) return null;
 
@@ -90,8 +87,9 @@ export default function InspectionResultModal({
     (mode === "correct" || !mechCompleted) &&
     (!employeeStage || employeeStage === "mechanic");
 
-  const alcoholValue = alcoholDigits === "" ? null : Number(alcoholDigits) / 100;
-  const alcoholDisplay = alcoholValue === null ? "" : alcoholValue.toFixed(2);
+  const tooManyDigits = alcoholDigits.length > 3;
+  const alcoholValue = !alcoholDigits || tooManyDigits ? null : Number(alcoholDigits) / 100;
+  const alcoholDisplay = alcoholValue === null ? alcoholDigits : alcoholValue.toFixed(2).replace(".", ",");
   const systolicNumber = systolic.trim() ? Number(systolic) : null;
   const diastolicNumber = diastolic.trim() ? Number(diastolic) : null;
   const pressureComplete = systolicNumber !== null && diastolicNumber !== null;
@@ -139,18 +137,19 @@ export default function InspectionResultModal({
 
   const appendDigit = (digit: string) => {
     setMessage("");
-    setAlcoholDigits((prev) => (prev + digit).slice(0, 3));
+    setTypedDigits((prev) => ((prev ?? "") + digit).slice(0, 4));
   };
   const backspaceDigit = () => {
     setMessage("");
-    setAlcoholDigits((prev) => prev.slice(0, -1));
+    setTypedDigits((prev) => (prev ?? alcoholDigits).slice(0, -1));
   };
   const clearDigits = () => {
     setMessage("");
-    setAlcoholDigits("");
+    setTypedDigits("");
   };
 
   const handleAlcoholInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (saving || e.altKey || e.metaKey || e.ctrlKey) return;
     if (/^\d$/.test(e.key)) {
       e.preventDefault();
       appendDigit(e.key);
@@ -164,6 +163,11 @@ export default function InspectionResultModal({
   };
 
   const handleExecute = async () => {
+    if (saving) return;
+    if (deadline != null && Date.now() >= deadline) {
+      setMessage(expiryMessage);
+      return;
+    }
     setMessage("");
     if (mode === "complete" && !showMedical && !showMechanic) {
       setMessage("Нет незавершённых этапов осмотра.");
@@ -268,21 +272,21 @@ export default function InspectionResultModal({
       size={showMedical && showMechanic ? "wide" : "regular"}
       actions={
         <>
-          {message && (
+          {(expired || message) && (
             <p role="alert" className="form-error">
-              {message}
+              {expired ? expiryMessage : message}
             </p>
           )}
           <button onClick={onClose} disabled={saving}>
             Отмена
           </button>
-          <button onClick={handleExecute} disabled={saving}>
+          <button onClick={handleExecute} disabled={saving || expired}>
             {submitLabel}
           </button>
         </>
       }
     >
-      <div className="exam-stages" onChange={() => setMessage("")}>
+      <div className="exam-stages" inert={expired || saving} onChange={() => setMessage("")}>
         {mode === "correct" && (
           <div className="exam-stage">
             <label htmlFor="correction-reason" className="mb-1 block text-xs font-medium text-slate-700">
@@ -312,7 +316,7 @@ export default function InspectionResultModal({
               <div>
                 <label htmlFor="alcohol" className="mb-1 block text-xs font-medium text-slate-700">
                   Показания алкотестера (мг/л):{" "}
-                  <span className="key-hint text-xs text-slate-400">(вводите цифры с клавиатуры)</span>
+                  <span className="text-xs text-slate-500">До трёх цифр, например 005 = 0,05</span>
                 </label>
                 <input
                   id="alcohol"
@@ -320,11 +324,13 @@ export default function InspectionResultModal({
                   type="text"
                   inputMode="numeric"
                   readOnly
+                  aria-invalid={tooManyDigits}
                   onKeyDown={handleAlcoholInputKeyDown}
                   value={alcoholDisplay}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-mono font-bold text-slate-900 outline-none focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--ink)]"
                   placeholder="Введите показания"
                 />
+                {tooManyDigits && <p role="alert" className="form-error">Лишняя цифра. Исправьте показания алкотестера.</p>}
                 <div className="touch-keys" role="group" aria-label="Ввод показаний">
                   {["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Backspace"].map((key) => (
                     <button

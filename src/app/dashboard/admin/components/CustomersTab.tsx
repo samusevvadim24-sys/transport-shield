@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Edit, Trash2, History, FileText } from "lucide-react";
 import { Query, ResetFilters, Wait, Pager } from "../../Desk";
 import { DatabaseCustomer } from "../../../../types/database.types";
+import { formatCalendarDate } from "@/lib/minsk-time";
 import {
   fetchCustomers,
   deleteCustomerRecord,
@@ -196,7 +197,7 @@ export default function CustomersTab({
         <span>
           {filter || debouncedSearch ? "Найдено" : "Компаний"} <b>{totalRecords}</b>
         </span>
-        <span>Нажмите на название, чтобы открыть историю списаний и пополнений</span>
+        <span>Нажмите на название, чтобы открыть историю списаний, возвратов и пополнений</span>
       </div>
       <div className="tools">
         <Query hint="Название, номер, договор или УНП" value={search} onChange={setSearch} />
@@ -248,7 +249,7 @@ export default function CustomersTab({
               return (
                 <tr key={c.id}>
                   <td className="person">
-                    <button className="link" aria-haspopup="dialog" title="История списаний и пополнений" onClick={() => showHistory(c)}>
+                    <button className="link" aria-haspopup="dialog" title="История списаний, возвратов и пополнений" onClick={() => showHistory(c)}>
                       {c.type} {c.name}
                     </button>
                     <small>
@@ -273,7 +274,7 @@ export default function CustomersTab({
                         <FileText size={16} /> {c.contract_number ? `№ ${c.contract_number}` : "Договор"}
                       </a>
                     )}
-                    <small>{c.contract_date}</small>
+                    <small>{formatCalendarDate(c.contract_date)}</small>
                   </td>
                   <td data-label="Баланс, BYN">
                     <div className="amount">
@@ -303,7 +304,7 @@ export default function CustomersTab({
                   </td>
                   <td>
                     <div className="actions">
-                      <button title="История списаний и пополнений" aria-label="История списаний и пополнений" onClick={() => showHistory(c)}>
+                      <button title="История списаний, возвратов и пополнений" aria-label="История списаний, возвратов и пополнений" onClick={() => showHistory(c)}>
                         <History />
                         <span className="touch-label">История</span>
                       </button>

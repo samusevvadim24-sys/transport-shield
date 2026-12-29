@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Stethoscope, Wrench, X } from "lucide-react";
 import type { Inspection } from "@/types/database.types";
 import { Status } from "./CheckRow";
-import { InspectionWait } from "../../../InspectionWait";
+import { InspectionWait, useCurrentInspection } from "../../../InspectionWait";
+import { formatMinskDateTime as formatDateTime } from "@/lib/minsk-time";
 
 type Props = {
   item: Inspection;
+  suspended?: boolean;
   close: () => void;
   onComplete?: () => void;
   onCorrect?: () => void;
@@ -34,19 +36,6 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 
 const displayValue = (value: unknown) =>
   value === null || value === undefined || value === "" ? "—" : String(value);
-
-const formatDateTime = (value: string | null | undefined) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
 
 function historyLabel(action: string, reason: string | null) {
   switch (action) {
@@ -140,7 +129,8 @@ function lookup(value: string, company = false) {
 }
 
 export function CheckCard({
-  item,
+  item: record,
+  suspended = false,
   close,
   onComplete,
   onCorrect,
@@ -150,6 +140,7 @@ export function CheckCard({
   employeeRole,
   employeePointId,
 }: Props) {
+  const item = useCurrentInspection(record);
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const historyKey = `${item.docId}:${item.version ?? 0}`;
@@ -161,6 +152,9 @@ export function CheckCard({
   const history = historyLoading ? [] : historyState.events;
 
   useLayoutEffect(() => {
+    // Rotating a tablet must not reopen this dialog above the result form,
+    // an annulment or a notice. Restore it at the current size when they close.
+    if (suspended) return;
     const d = dialog.current!;
     const small = matchMedia("(max-width: 1099px)");
     function present() {
@@ -174,7 +168,7 @@ export function CheckCard({
       small.removeEventListener("change", present);
       d.close();
     };
-  }, []);
+  }, [suspended]);
 
   useEffect(() => {
     let current = true;
@@ -226,19 +220,11 @@ export function CheckCard({
       : employeeRole === "mechanic"
         ? item.inspectionScope !== "medical"
         : false;
-  const otherStageDone =
-    employeeRole === "medic"
-      ? item.mechanicStatus === "Допущен" || item.mechanicStatus === "Не допущен"
-      : employeeRole === "mechanic"
-        ? item.medicStatus === "Допущен" || item.medicStatus === "Не допущен"
-        : false;
-  const pointMatches =
-    employeePointId != null &&
-    (item.inspectionPointId == null || item.inspectionPointId === employeePointId);
+  const pointMatches = employeePointId != null && item.inspectionPointId === employeePointId;
   // An active inspection without completed stages may be accepted by an
   // employee of any active point. Once the other stage is already done, the
   // inspection must belong to the employee's point.
-  const pointAllowsOwnStage = !otherStageDone || pointMatches;
+  const pointAllowsOwnStage = (!showMedicalDetails && !showMechanicDetails) || pointMatches;
   const canCompleteOwnStage =
     !item.driverDeleted &&
     Boolean(employeeRole) &&
@@ -266,7 +252,7 @@ export function CheckCard({
       </div>
       <div className="inspection-body">
         <small>{item.date}</small>
-        {item.status === "Ожидание" && <InspectionWait since={item.dateISO} />}
+        {(item.status === "Ожидание" || item.status === "Явиться") && <InspectionWait since={item.dateISO} />}
         {item.status === "Просрочен" && <small>Срок ожидания истёк через 12 часов</small>}
         {item.repeatOfInspectionId != null && <small>Повторный осмотр по заявке № {item.repeatOfInspectionId}</small>}
         <h2>

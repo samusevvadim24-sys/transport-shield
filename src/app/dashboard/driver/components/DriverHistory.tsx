@@ -1,16 +1,9 @@
 import { Clock } from "lucide-react";
-import { getDisplayStatus, type DriverCheckStatus } from "../utils";
+import { getDisplayStatus } from "../utils";
+import type { DriverCheck } from "@/services/driver-dashboard.service";
 
 interface Props {
-  checks: (DriverCheckStatus & {
-    id?: number | string;
-    created_at?: string;
-    requested_at?: string;
-    medical_date?: string;
-    mechanic_date?: string;
-    medical_status?: string;
-    mechanic_status?: string;
-  })[];
+  checks: DriverCheck[];
   hasMedical: boolean;
   hasMechanic: boolean;
   selectedLabel: string;
@@ -49,7 +42,10 @@ export default function DriverHistory({
       </div>
       {checks.length ? (
         <div className="divide-y divide-slate-200">
-          {checks.map((check, idx) => (
+          {checks.map((check, idx) => {
+            const showMedical = check.inspection_scope ? check.inspection_scope !== "mechanic" : hasMedical;
+            const showMechanic = check.inspection_scope ? check.inspection_scope !== "medical" : hasMechanic;
+            return (
             <div key={check.id || idx} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
               <div className="flex items-start justify-between gap-3">
                 <span className="shrink-0 text-xs text-slate-500">
@@ -62,9 +58,9 @@ export default function DriverHistory({
                 </span>
               </div>
               <div
-                className={`grid gap-3 text-xs ${hasMedical && hasMechanic ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}
+                className={`grid gap-3 text-xs ${showMedical && showMechanic ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}
               >
-                {hasMedical && (
+                {showMedical && (
                   <div className="flex items-start gap-2">
                     <i
                       className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${statusDot(check.medical_status)}`}
@@ -72,12 +68,12 @@ export default function DriverHistory({
                     <div>
                       <span className="font-medium text-slate-700">Мед. осмотр</span>
                       {check.medical_date && (
-                        <span className="ml-2 text-xs text-slate-400">{time(check.medical_date)}</span>
+                        <span className="ml-2 text-xs text-slate-500">{[time(check.medical_date), check.medical_examiner_name].filter(Boolean).join(" · ")}</span>
                       )}
                     </div>
                   </div>
                 )}
-                {hasMechanic && (
+                {showMechanic && (
                   <div className="flex items-start gap-2">
                     <i
                       className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${statusDot(check.mechanic_status)}`}
@@ -85,14 +81,15 @@ export default function DriverHistory({
                     <div>
                       <span className="font-medium text-slate-700">Тех. контроль</span>
                       {check.mechanic_date && (
-                        <span className="ml-2 text-xs text-slate-400">{time(check.mechanic_date)}</span>
+                        <span className="ml-2 text-xs text-slate-500">{[time(check.mechanic_date), check.mechanic_examiner_name].filter(Boolean).join(" · ")}</span>
                       )}
                     </div>
                   </div>
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-100 bg-slate-50/60 py-8 text-center">

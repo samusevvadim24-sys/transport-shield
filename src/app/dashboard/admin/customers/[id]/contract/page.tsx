@@ -1,86 +1,87 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { useEffect, useState } from "react";
 import { pageTitle } from "@/lib/brand";
-import { validPrices } from "@/lib/inspection-prices";
+import { validContractPoints, type ContractData } from "@/lib/contract";
+import { formatCalendarDate } from "@/lib/minsk-time";
 import { useParams } from "next/navigation";
 import { Wait,Appearance } from "../../../../Desk";
 import { ArrowLeft, Printer } from "lucide-react";
-import { supabase } from "@/lib/supabase";
-import { DatabaseCustomer } from "@/types/database.types";
-import { fetchSystemSettings, SystemSettings } from "../../../../../../services/settings.service";
+import ContractTariffsForm from "./ContractTariffsForm";
 
-function formatDate(value: string | null | undefined) {
-  if (!value) return "__________";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("ru-RU");
+async function fetchContract(id: number, init: RequestInit) {
+  const response = await fetch(`/api/admin/customers/${id}/contract`, { cache: "no-store", credentials: "include", ...init });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.customer?.id !== id) throw new Error(data?.error || "Не удалось загрузить договор");
+  return data as ContractData;
 }
 
-function money(value: number | undefined) {
-  return Number(value || 0).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function money(value: number) {
+  return value.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export default function CustomerContractPage() {
   const params = useParams();
   const customerId = Number(params.id);
-  const [customer, setCustomer] = useState<DatabaseCustomer | null>(null);
-  const [tariffs, setTariffs] = useState<SystemSettings[]>([]);
-  const settings = tariffs[0];
-  const [loading, setLoading] = useState(true);
+  if (!Number.isSafeInteger(customerId) || customerId <= 0) return <p role="alert">Некорректный заказчик</p>;
+  return <Contract key={customerId} customerId={customerId} />;
+}
+
+function Contract({ customerId }: { customerId: number }) {
+  const [data, setData] = useState<ContractData | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    async function load() {
-      if (!customerId || Number.isNaN(customerId)) return setLoading(false);
-      const [customerResult, assignments] = await Promise.all([
-        supabase.from("customers").select("*").eq("id", customerId).single(),
-        supabase.from("inspection_points").select("id, drivers!inner(customer_id)")
-          .eq("drivers.customer_id", customerId).is("deleted_at", null).order("id"),
-      ]);
-      if (assignments.error) throw assignments.error;
-      const points = assignments.data.map((point) => Number(point.id));
-      const prices = points.length
-        ? await Promise.all(points.map((id) => fetchSystemSettings(id)))
-        : [await fetchSystemSettings()];
-      if (customerResult.data) setCustomer(customerResult.data as DatabaseCustomer);
-      setTariffs(prices);
-      setLoading(false);
-    }
-    load().catch((e) => { setError(e instanceof Error ? e.message : "Не удалось загрузить настройки организации"); setLoading(false); });
+    const controller = new AbortController();
+    fetchContract(customerId, { signal: controller.signal }).then((doc) => {
+      if (!controller.signal.aborted) setData(doc);
+    }).catch((e) => {
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Не удалось загрузить договор");
+    });
+    return () => controller.abort();
   }, [customerId]);
 
-  const number = customer?.contract_number || customer?.id;
+  const contractNumber = data?.customer.contract_number;
   useEffect(() => {
-    document.title = pageTitle(number ? `Договор № ${number}` : "Договор");
-  }, [number]);
+    document.title = pageTitle(contractNumber ? `Договор № ${contractNumber}` : "Договор");
+  }, [contractNumber]);
 
-  if (loading) return <Wait full>Загрузка договора…</Wait>;
-  if (error || !customer || !settings?.inspection_point_id ||
-      tariffs.some((point) => !validPrices(point.medical_exam_price, point.mechanic_exam_price))) {
-    return <p role="alert">{error || "Для печати проверьте заказчика, назначенный пункт и оба тарифа."}</p>;
+  if (error) return <p role="alert">{error} <button className="pill" onClick={() => window.location.reload()}>Повторить</button></p>;
+  if (!data) return <Wait full>Загрузка договора…</Wait>;
+  const { customer, organization: settings, tariffs } = data;
+  const contractDate = formatCalendarDate(customer.contract_date);
+  if (!contractNumber?.trim() || !contractDate) {
+    return <p role="alert">Для печати укажите номер и дату договора в карточке заказчика.</p>;
   }
+  if (!tariffs.length) return <ContractTariffsForm data={data} onConfirm={async (points) => {
+    const doc = await fetchContract(customerId, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ number: contractNumber, date: customer.contract_date, points, confirmed: true }),
+    });
+    if (!validContractPoints(doc.tariffs)) throw new Error("Не удалось подтвердить тарифы договора");
+    setData(doc);
+  }} />;
+  if (!validContractPoints(tariffs)) return <p role="alert">Проверьте сохранённые пункты и тарифы договора.</p>;
 
   const executor = {
-    name: settings?.organization_name || "________________________",
-    address: settings?.organization_address || "________________________",
-    bankAccount: settings?.organization_bank_account || "________________________",
-    unp: settings?.organization_unp || "__________",
-    phone: settings?.organization_phone || "________________________",
-    email: settings?.organization_email || "________________________",
-    director: settings?.organization_director_name || "________________________",
+    name: settings.name || "________________________",
+    address: settings.address || "________________________",
+    bankAccount: settings.bankAccount || "________________________",
+    unp: settings.unp || "__________",
+    phone: settings.phone || "________________________",
+    email: settings.email || "________________________",
+    director: settings.director || "________________________",
   };
 
-  const contractNumber = number || "_____";
-  const contractDate = formatDate(customer?.contract_date);
-  const customerType = (customer as any)?.type || "";
+  const serviceAddresses = [...new Set(tariffs.map((point) => point.address))].join("; ");
+  const customerType = customer.type || "";
   const customerName = customer?.name || "________________________";
   const customerAddress = customer?.address || "________________________";
   const customerUnp = customer?.unp || "__________";
   const customerAccount = customer?.bank_account || "________________________";
   const customerBank = customer?.bank_name || "________________________";
   const customerPhone = customer?.phone || "________________________";
-  const customerContactPerson = (customer as any)?.contact_person || "________________________";
+  const customerDirector = customer.director_name?.trim() || "________________________";
   const fullCustomerName = customerType ? `${customerType} ${customerName}` : customerName;
 
   return (
@@ -97,12 +98,12 @@ export default function CustomerContractPage() {
           <div className="text-center font-bold mb-6">№ {contractNumber} от {contractDate}</div>
           <div className="flex justify-between mb-6"><span>г. Минск</span><span>{contractDate}</span></div>
 
-          <p className="text-justify mb-4"><strong>{fullCustomerName}</strong>, в лице директора {customerContactPerson}, действующего на основании Устава, именуемое в дальнейшем «Заказчик» с одной стороны, и <strong>{executor.name}</strong>, в лице директора {executor.director}, действующего на основании Устава, именуемое в дальнейшем «Исполнитель» с другой стороны, именуемые в дальнейшем «Стороны», а по отдельности «Сторона», заключили настоящий договор, именуемый в дальнейшем «Договор», о нижеследующем.</p>
+          <p className="text-justify mb-4"><strong>{fullCustomerName}</strong>, в лице директора {customerDirector}, действующего на основании Устава, именуемое в дальнейшем «Заказчик» с одной стороны, и <strong>{executor.name}</strong>, в лице директора {executor.director}, действующего на основании Устава, именуемое в дальнейшем «Исполнитель» с другой стороны, именуемые в дальнейшем «Стороны», а по отдельности «Сторона», заключили настоящий договор, именуемый в дальнейшем «Договор», о нижеследующем.</p>
 
           <h3 className="font-bold mt-6 mb-2">1. ПРЕДМЕТ ДОГОВОРА</h3>
           <p className="text-justify mb-2">1.1. По настоящему договору Исполнитель предоставляет Заказчику услуги по медицинскому освидетельствованию на допуск к работе и (или) документально-визуальный контроль соответствия документов и транспортного средства к выезду на линию, а Заказчик обязуется оплатить оказанные ему услуги в соответствии с условиями договора по тарифам приложения №2 к договору.</p>
           <p className="text-justify mb-2">1.2. Соглашаясь с условиями и принимая условия настоящего договора, Заказчик заверяет и гарантирует Исполнителю, что:<br/>- Заказчик обладает всеми правами и полномочиями, необходимыми для заключения и исполнения Договора;<br/>- Заказчик заключает Договор добровольно, при этом Заказчик: а) полностью ознакомился с условиями Договора, б) полностью понимает предмет Договора, в) полностью понимает значение и последствия своих действий в отношении заключения и исполнения Договора;<br/>- Заказчик указал достоверные данные, в том числе персональные данные, Заказчика и достоверные данные при оформлении платежных документов по оплате Услуг.</p>
-          <p className="text-justify mb-2">1.3. Оказание услуг, поименованных в п. 1.2.1. Договора, осуществляется по следующим адресам: {executor.address}.</p>
+          <p className="text-justify mb-2">1.3. Оказание услуг, поименованных в п. 1.1. Договора, осуществляется по следующим адресам: {serviceAddresses}.</p>
           <p className="text-justify mb-2">1.4. Исполнитель вправе отказать Заказчику в заключении Договора на любом этапе переговоров, если Заказчик не удовлетворяет требованиям законодательства либо критериям добросовестности и благонадежности, установленным Исполнителем. Исполнитель вправе не раскрывать Заказчику причины, по которым Исполнитель относит его к контрагентам, которые не удовлетворяют критериям добросовестности и благонадежности.</p>
           <p className="text-justify mb-4">1.5. Стороны пришли к согласию о возможности использования факсимиле для подписания договора, дополнительных соглашений к нему, а также актов приемки оказанных услуг. Стороны гарантируют друг другу, что факсимиле подписей руководителей, которыми подписаны документы, проставлены ими собственноручно либо по их указанию уполномоченными лицами. Стороны обязуются исключить доступ и использование клише факсимильной подписи посторонних и не уполномоченных лиц.</p>
 
@@ -193,19 +194,19 @@ export default function CustomerContractPage() {
               <p>в {customerBank}</p>
               <p>УНП {customerUnp}</p>
               <p>Тел: {customerPhone}</p>
-              <div className="mt-6">Директор _______________ / {customerContactPerson}</div>
+              <div className="mt-6">Директор _______________ / {customerDirector}</div>
             </div>
           </div>
 
-          <div className="border-t pt-6 mt-8">
+          <div className="contract-appendix border-t pt-6 mt-8">
             <div className="text-center font-bold mb-2">Приложение № 2 к договору № {contractNumber} от {contractDate}</div>
             <div className="text-center text-sm mb-4">(вступает в действие с {contractDate})</div>
             <div className="text-center font-bold mb-4">ПРОТОКОЛ согласования отпускной цены</div>
             <p className="text-sm mb-2"><strong>Исполнитель:</strong> {executor.name}</p>
             <p className="text-sm mb-4"><strong>Заказчик:</strong> {fullCustomerName}</p>
             {tariffs.map((point) => (
-            <section key={point.inspection_point_id} className="break-inside-avoid">
-            <p className="font-bold text-sm mb-2">Пункт осмотра № {point.inspection_point_id} — {point.inspection_point_name}, {point.inspection_point_address}</p>
+            <section key={point.id} className="break-inside-avoid">
+            <p className="font-bold text-sm mb-2">Пункт осмотра № {point.id} — {point.name}, {point.address}</p>
             <table className="w-full border-collapse border border-black text-sm mb-4">
               <thead><tr><th className="border border-black p-1">№</th><th className="border border-black p-1">Наименование товара / услуги</th><th className="border border-black p-1">Ед. изм.</th><th className="border border-black p-1">Цена</th><th className="border border-black p-1">Ставка НДС</th><th className="border border-black p-1">Всего рублей</th></tr></thead>
               <tbody>
@@ -224,7 +225,7 @@ export default function CustomerContractPage() {
         </article>
       </main>
 
-      <style jsx global>{`
+      <style>{`
         .contract-toolbar { position:sticky;top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px var(--gutter);background:var(--paper);border-bottom:1px solid var(--line); z-index:10; }
         .toolbar-title{font-weight:750;flex:1;overflow-wrap:anywhere}
         .toolbar-button{display:flex;align-items:center;gap:6px;padding:10px 14px;border:1px solid var(--line);border-radius:99px;font-size:14px}
@@ -233,8 +234,16 @@ export default function CustomerContractPage() {
         .contract-document{width:min(100%,210mm);margin:auto;padding:clamp(16px,6vw,20mm);background:var(--paper);font:13pt/1.4 'Times New Roman',Times,serif;overflow-wrap:anywhere}
         @media screen { .contract-document :is(table,th,td){border-color:currentColor} }
         @media screen and (max-width:760px){.contract-wrapper{padding:0}.contract-document .grid{grid-template-columns:1fr}.contract-document table{display:block;overflow-x:auto;overflow-wrap:normal}.toolbar-title{display:none}.contract-toolbar{justify-content:space-between;gap:4px;padding:10px 6px}.toolbar-button{font-size:12px;padding:10px 6px}}
-        @media print{.contract-document{background:white;color:black}.desk{color-scheme:light;background:white}}
-        @media print { .contract-toolbar { display: none; } .contract-wrapper { padding: 0; background: none; } .contract-document { width: 100%; box-shadow: none; padding: 10mm; } }
+        @page { size: A4; margin: 12mm 14mm; }
+        @media print {
+          .desk:has(.contract-wrapper) { color-scheme: light; background: white; zoom: 1; }
+          .contract-toolbar { display: none; }
+          .contract-wrapper { padding: 0; background: none; min-height: 0; }
+          .contract-document { width: 100%; padding: 0; background: white; color: black; }
+          .contract-document h3, .contract-appendix section:last-of-type, .contract-appendix > p { break-after: avoid; }
+          .contract-document .grid, .contract-appendix section { break-inside: avoid; }
+          .contract-appendix { break-before: page; border: none; padding: 0; margin: 0; }
+        }
       `}</style>
     </>
   );

@@ -8,18 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const auth = await requireEmployee(request);
     if (auth.error) return auth.error;
-    const { session, sb, pointId, roleLabel } = auth.context;
-
-    const { data: point, error } = await sb
-      .from("inspection_points")
-      .select("id,name,address")
-      .eq("id", pointId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (error) throw error;
-    if (!point) {
-      return NextResponse.json({ error: "Пункт осмотра недоступен" }, { status: 403 });
-    }
+    const { session, point, roleLabel } = auth.context;
 
     return NextResponse.json({
       employee: {
@@ -27,13 +16,9 @@ export async function GET(request: NextRequest) {
         login: session.login,
         role: session.role,
         roleLabel,
-        inspection_point: {
-          id: Number(point.id),
-          name: String(point.name ?? ""),
-          address: String(point.address ?? ""),
-        },
+        inspection_point: point,
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Ошибка загрузки профиля сотрудника:", error);
     return NextResponse.json({ error: "Не удалось загрузить данные сотрудника" }, { status: 500 });

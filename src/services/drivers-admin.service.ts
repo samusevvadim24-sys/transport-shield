@@ -1,24 +1,19 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { supabase } from "@/lib/supabase";
 import { AuthService } from "@/services/auth.service";
+import { minskDay } from "@/lib/minsk-time";
 import type { Driver, DriverFormData, CustomerOption } from "@/types/database.types";
 
 export const DRIVERS_PAGE_SIZE = 10;
-interface FetchDriversParams { currentPage: number; search?: string; filter?:string; company?:string; }
+interface FetchDriversParams { currentPage: number; search?: string; filter?:string; company?:string; today?:string; }
 function toError(error: unknown): Error { if (error instanceof Error) return error; if (typeof error === "object" && error && "message" in error) return new Error(String((error as { message: unknown }).message)); return new Error(String(error)); }
 function escapeForOrFilter(value: string): string { return value.replace(/[,.:()]/g, "\\$&"); }
-function toDateValue(value: unknown): string | null { const text = String(value ?? "").trim(); if (!text) return null; const match = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/); return match ? `${match[3]}-${match[2]}-${match[1]}` : text; }
 
-export async function fetchDrivers({ currentPage, search = "", filter, company }: FetchDriversParams) {
+export async function fetchDrivers({ currentPage, search = "", filter, company, today = minskDay() }: FetchDriversParams) {
   const from = (currentPage - 1) * DRIVERS_PAGE_SIZE; const to = from + DRIVERS_PAGE_SIZE - 1;
   let query = supabase.from("drivers").select(`*, user:users!drivers_userId_fkey (id, login, role), customer:customers (*)`, { count: "exact" });
   if(company) query=query.eq('customer_id', Number(company));
   if(filter==='soon'||filter==='expired') {
-    const day=(offset:number)=>{
-      const d=new Date(); d.setDate(d.getDate()+offset);
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    };
-    const start=day(0),end=day(3);
+    const start = today, end = minskDay(today, 3);
     query=query.or(['license_expiry','medical_expiry','tech_inspection_expiry','insurance_expiry'].map(field=>filter==='expired'?`${field}.lt.${start}`:`and(${field}.gte.${start},${field}.lte.${end})`).join(','));
   }
   if (search.trim()) {
@@ -38,18 +33,14 @@ export async function fetchDriverCustomers(): Promise<CustomerOption[]> {
   return (data as CustomerOption[]) || [];
 }
 
-export async function getNextDriverNumber(customerId: string | number): Promise<{ number: string | null; error: Error | null }> {
+export async function getNextDriverNumber(customerId: string | number, driverId?: number): Promise<{ number: string | null; error: Error | null }> {
   try {
-    const { data: customer, error: customerError } = await supabase.from("customers").select("number").eq("id", Number(customerId)).maybeSingle();
-    if (customerError) return { number: null, error: customerError };
-    const customerNumber = String(customer?.number ?? "").trim();
-    if (!customerNumber) return { number: null, error: new Error("У выбранного заказчика не указан номер.") };
-    const { data: drivers, error } = await supabase.from("drivers").select("driver_id").eq("customer_id", Number(customerId));
-    if (error) return { number: null, error };
-    const used = new Set<number>();
-    for (const row of drivers ?? []) { const match = String(row.driver_id ?? "").match(new RegExp(`^${customerNumber}\\.(\\d+)$`)); if (match) used.add(Number(match[1])); }
-    for (let i = 1; i <= 999; i++) if (!used.has(i)) return { number: `${customerNumber}.${i}`, error: null };
-    return { number: null, error: new Error("Для этого заказчика заняты все номера от 1 до 999.") };
+    const params = new URLSearchParams({ customerId: String(customerId) });
+    if (driverId) params.set("driverId", String(driverId));
+    const response = await fetch(`/api/admin/drivers/next-number?${params}`, { cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok || !body.number) throw new Error(body.error || "Не удалось определить номер водителя");
+    return { number: body.number, error: null };
   } catch (err) { return { number: null, error: toError(err) }; }
 }
 
@@ -64,22 +55,18 @@ export async function createDriver(formData: DriverFormData) {
     if (!String(formData.name ?? "").trim()) return { data: null, error: { message: "ФИО водителя обязательно." } };
     const rawPassword = String(formData.password ?? "");
     if (!rawPassword.trim()) return { data: null, error: { message: "Пароль обязателен." } };
-    const nextNumber = await getNextDriverNumber(formData.customer_id);
-    if (nextNumber.error || !nextNumber.number) return { data: null, error: { message: nextNumber.error?.message || "Не удалось определить номер водителя." } };
+    if (!formData.driver_id?.trim()) return { data: null, error: { message: "Номер водителя обязателен." } };
     if (!(await getCurrentAdmin())) return { data: null, error: { message: "Не удалось определить текущего администратора. Войдите в систему заново." } };
 
     const payload = {
       ...formData,
       name: String(formData.name).trim(),
-      driver_id: nextNumber.number,
+      driver_id: formData.driver_id.trim(),
+      login: formData.driver_id.trim(),
       customer_id: Number(formData.customer_id),
       car_brand: String(formData.car_brand ?? "").trim(),
       car_number: String(formData.car_number ?? "").trim(),
       license_number: String(formData.license_number ?? "").trim(),
-      insurance_expiry: toDateValue(formData.insurance_expiry),
-      license_expiry: toDateValue(formData.license_expiry),
-      medical_expiry: toDateValue(formData.medical_expiry),
-      tech_inspection_expiry: toDateValue(formData.tech_inspection_expiry),
     };
     const response = await fetch("/api/admin/drivers", {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
@@ -90,15 +77,15 @@ export async function createDriver(formData: DriverFormData) {
   } catch (err) { return { data: null, error: { message: toError(err).message } }; }
 }
 
-export async function updateDriver(id: string | number, formData: DriverFormData, _userId?: number | null) {
+export async function updateDriver(id: string | number, formData: DriverFormData) {
   try {
     if (!(await getCurrentAdmin())) return { data: null, error: { message: "Не удалось определить текущего администратора. Войдите в систему заново." } };
     const payload = {
       name: String(formData.name ?? "").trim(), car_brand: String(formData.car_brand ?? "").trim(), car_number: String(formData.car_number ?? "").trim(),
       customer_id: Number(formData.customer_id), driver_id: String(formData.driver_id ?? "").trim(),
-      insurance_expiry: toDateValue(formData.insurance_expiry), license_expiry: toDateValue(formData.license_expiry), license_number: String(formData.license_number ?? "").trim(),
-      medical_expiry: toDateValue(formData.medical_expiry), tech_inspection_expiry: toDateValue(formData.tech_inspection_expiry), inspection_scope: formData.inspection_scope || "both",
-      login: String(formData.login ?? formData.driver_id ?? "").trim(), password: String(formData.password ?? "").trim(),
+      insurance_expiry: formData.insurance_expiry, license_expiry: formData.license_expiry, license_number: String(formData.license_number ?? "").trim(),
+      medical_expiry: formData.medical_expiry, tech_inspection_expiry: formData.tech_inspection_expiry, inspection_scope: formData.inspection_scope || "both",
+      login: String(formData.driver_id ?? "").trim(), password: String(formData.password ?? "").trim(),
       is_blacklisted: formData.is_blacklisted,
     };
     const response = await fetch(`/api/admin/drivers/${Number(id)}`, { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -108,7 +95,7 @@ export async function updateDriver(id: string | number, formData: DriverFormData
   } catch (err) { return { data: null, error: { message: toError(err).message } }; }
 }
 
-export async function deleteDriverRecord(id: string | number, _userId?: number | null) {
+export async function deleteDriverRecord(id: string | number) {
   try {
     if (!(await getCurrentAdmin())) return { error: { message: "Недостаточно прав для удаления водителя. Войдите как администратор." } };
     const response = await fetch(`/api/admin/drivers/${Number(id)}`, { method: "DELETE", credentials: "include" });

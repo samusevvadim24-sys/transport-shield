@@ -37,15 +37,21 @@ const inspection = {
 };
 
 // Exercise the real Supabase query builder without connecting to a database.
-function mockRows(t, rows, scope = { role: "admin" }) {
+function mockRows(t, rows, scope = { role: "admin", actorId: 100 }) {
   const requests = [];
   const db = createClient("https://example.invalid", "offline-test");
-  t.mock.method(globalThis, "fetch", async (url, { method }) => {
+  t.mock.method(globalThis, "fetch", async (url, { method, body }) => {
     if (String(url).startsWith("/api/admin/inspections?")) {
       const params = new URL(url, "https://example.invalid").searchParams;
       const stage = params.get("stage");
       const result = stage ? await readJournalExport(db, stage, params) : await readInspectionJournal(db, scope, params);
       return Response.json(result);
+    }
+    if (new URL(url).pathname === "/rest/v1/rpc/get_inspection_journal_page") {
+      const args = JSON.parse(body);
+      requests.push({ method, args });
+      const counts = { Все: rows.length, Явиться: rows.filter((row) => row.overall_status === "Явиться").length };
+      return Response.json({ inspections: rows.slice(args.p_offset, args.p_offset + args.p_limit), totalCount: rows.length, counts });
     }
     assert.equal(new URL(url).pathname, "/rest/v1/inspection_journal");
     const params = new URL(url).searchParams;
@@ -53,7 +59,7 @@ function mockRows(t, rows, scope = { role: "admin" }) {
     const offset = Number(params.get("offset"));
     const page = rows.slice(offset, offset + Number(params.get("limit") ?? rows.length));
     const range = page.length ? `${offset}-${offset + page.length - 1}` : "*";
-    return new Response(method === "HEAD" ? null : JSON.stringify(page), {
+    return new Response(JSON.stringify(page), {
       headers: { "Content-Range": `${range}/${rows.length}` },
     });
   });
@@ -125,31 +131,27 @@ test("Excel: на второй странице сохраняются поис�
   assert.equal(requests[1].params.get("order"), "medical_date.asc.nullslast,id.asc");
 });
 
-test("«Сегодня»: список и счётчик «Явиться» используют дату заявки", async (t) => {
+test("«Сегодня»: одна RPC на список и все счётчики с точными границами по Минску", async (t) => {
   const requests = mockRows(t, [{ id: 1, requested_at: inspection.requested_at, overall_status: "Явиться", completed_at: null }]);
-  await fetchInspectionsData({ ...period, currentPage: 1, statusFilter: "Явиться" });
-  await fetchInspectionsData({ ...period, currentPage: 1, statusFilter: "Все" });
-  const summoned = requests.filter(({ params }) => params.get("overall_status") === "eq.Явиться");
-  assert.deepEqual(summoned.map(({ method }) => method).sort(), ["GET", "HEAD"]);
-  for (const { params } of summoned) {
-    assert.deepEqual(params.getAll("requested_at"), bounds);
-    assert.equal(params.has("completed_at"), false);
-  }
-  const all = requests.filter(({ params }) => params.has("or"));
-  assert.deepEqual(all.map(({ method }) => method).sort(), ["GET", "HEAD"]);
-  for (const { params } of all) {
-    assert.match(params.get("or"), /overall_status\.in\.\("Ожидание","Явиться"\),requested_at\.gte\.[^,]+,requested_at\.lt\./);
+  for (const statusFilter of ["Явиться", "Все", "Просрочен"]) {
+    const page = await fetchInspectionsData({ ...period, currentPage: 1, statusFilter });
+    assert.deepEqual(requests.splice(0), [{ method: "POST", args: {
+      p_actor_id: 100, p_point_id: null, p_status: statusFilter, p_search: null,
+      p_start: bounds[0].slice(4), p_end: bounds[1].slice(3), p_offset: 0, p_limit: 30,
+    } }]);
+    assert.deepEqual(page.counts, { Все: 1, Явиться: 1 });
+    assert.equal(page.pageSize, 30);
   }
 });
 
-test("«Все»: «Явиться» входит и в односторонние диапазоны дат", async (t) => {
+test("Журнал: односторонние границы, страницы и резервный фильтр для неизвестного статуса", async (t) => {
   const requests = mockRows(t, []);
   for (const dates of [{ startDateFilter: "" }, { endDateFilter: "" }]) {
-    await fetchInspectionsData({ ...period, ...dates, currentPage: 1, statusFilter: "Все" });
+    await fetchInspectionsData({ ...period, ...dates, currentPage: 3, statusFilter: "Несуществующий" });
   }
-  const lists = requests.filter(({ method }) => method === "GET");
-  assert.match(lists[0].params.get("or"), /Явиться"\),requested_at\.lt/);
-  assert.match(lists[1].params.get("or"), /Явиться"\),requested_at\.gte/);
+  assert.deepEqual(requests.map(({ args }) => [args.p_start, args.p_end, args.p_offset, args.p_status]), [
+    [null, bounds[1].slice(3), 60, "Все"], [bounds[0].slice(4), null, 60, "Все"],
+  ]);
   assert.equal(toISO(journalToday(new Date("2026-12-31T21:00:00Z"))), "2027-01-01");
   assert.deepEqual(journalPeriod("2026-02-30", ""), { startIso: null, endIso: null });
 });
@@ -183,17 +185,17 @@ test("Удалённые участники: журнал, карточка, п�
     const sheet = await exportSheet(stage, filters);
     assert.deepEqual([sheet.B8.v, sheet.C8.v, sheet.K8.v, sheet.L8.v], ["Тестовый Водитель", "Старый парк", "1234АА", "Марка"]);
   }
-  for (const { params } of requests) assert.equal(params.get("search_text"), "ilike.%Старый парк%");
+  assert.equal(requests[0].args.p_search, "Старый парк");
+  for (const { params } of requests.slice(1)) assert.equal(params.get("search_text"), "ilike.%Старый парк%");
 });
 
 test("Журнал сотрудника сохраняет ограничение по пункту при поиске удалённого водителя", async (t) => {
-  const requests = mockRows(t, [archived], { role: "employee", pointId: 17 });
+  const requests = mockRows(t, [archived], { role: "employee", actorId: 123, pointId: 17 });
   const result = await fetchInspectionsData({ ...period, search: "42.1", currentPage: 1, statusFilter: "Все" });
   assert.equal(result.inspections[0].driver, archived.driver_name);
-  for (const { params } of requests) {
-    assert.match(params.getAll("or")[0], /inspection_point_id.eq.17,/);
-    assert.equal(params.get("search_text"), "ilike.%42.1%");
-  }
+  assert.equal(requests.length, 1);
+  const { args } = requests[0];
+  assert.deepEqual([args.p_actor_id, args.p_point_id, args.p_search], [123, 17, "42.1"]);
 });
 
 test("Кабинет заказчика: водитель из архива не заменяет действующего с тем же номером", async (t) => {
@@ -202,10 +204,10 @@ test("Кабинет заказчика: водитель из архива не
   const Summary = load("@/app/dashboard/customer/components/CustomerDashboardSummary").default;
   const Grid = load("@/app/dashboard/customer/components/CustomerDriversGrid").default;
   t.mock.method(globalThis, "fetch", async (url) => {
-    assert.equal(url, "/api/customer/inspections?customerId=7");
+    assert.equal(url, "/api/customer/inspections?customerId=7&month=2026-12");
     return Response.json([archived, { ...archived, id: 2 }]);
   });
-  const checks = await CustomerDashboardService.getInspections(7);
+  const checks = await CustomerDashboardService.getInspections(7, "2026-12");
   const roster = [{ id: 202, name: "Новый водитель", driver_id: archived.driver_code }];
   const visible = driversForDate(roster, checks);
   assert.equal(visible.length, 2);

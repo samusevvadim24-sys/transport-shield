@@ -5,6 +5,7 @@ import { FormEvent, useState } from "react";
 import { Modal } from "../../../Modal";
 import { DatabaseCustomer } from "../../../../../types/database.types";
 import { topUpCustomerBalance } from "../../../../../services/customers-admin.service";
+import { parseTopUp, topUpError } from "@/lib/balance";
 interface CustomerBalanceTopUpModalProps {
   isOpen: boolean;
   customer: DatabaseCustomer | null;
@@ -22,12 +23,12 @@ export default function CustomerBalanceTopUpModal({
   const [description, setDescription] = useState("Пополнение баланса");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const value = parseTopUp(amount);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const value = Number(amount.replace(",", "."));
-
-    if (!Number.isFinite(value) || value <= 0) {
-      setError("Введите корректную сумму больше 0 BYN.");
+    if (loading) return;
+    if (value === null) {
+      setError(topUpError);
       return;
     }
 
@@ -86,7 +87,7 @@ export default function CustomerBalanceTopUpModal({
             data-initial-focus
             inputMode="decimal"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={(event) => { setAmount(event.target.value); setError(null); }}
             placeholder="Например, 50.00"
             className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--ink)]"
           />
@@ -102,18 +103,16 @@ export default function CustomerBalanceTopUpModal({
           />
         </label>
 
-        {amount &&
-          Number.isFinite(Number(amount.replace(",", "."))) &&
-          Number(amount.replace(",", ".")) > 0 && (
+        {value !== null && (
             <div className="credit-after">
               После пополнения:{" "}
               <strong>
-                {(Number(customer.balance || 0) + Number(amount.replace(",", "."))).toFixed(2)} BYN
+                {(Number(customer.balance || 0) + value).toFixed(2)} BYN
               </strong>
             </div>
           )}
 
-        {error && <div className="form-error">{error}</div>}
+        {error && <div role="alert" className="form-error">{error}</div>}
       </form>
     </Modal>
   );

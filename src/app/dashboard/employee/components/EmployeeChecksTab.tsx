@@ -9,8 +9,9 @@ import type { Inspection } from "@/types/database.types";
 import { CheckRow } from "../../admin/components/ui/CheckRow";
 import { CheckCard } from "../../admin/components/ui/CheckCard";
 import InspectionResultModal from "../../admin/components/ui/InspectionResultModal";
-import { supabase } from "@/lib/supabase";
-import { journalToday, PAGE_SIZE } from "@/lib/inspection-journal";
+import { journalLabels, journalToday, PAGE_SIZE } from "@/lib/inspection-journal";
+import { useJournalPage } from "../../useJournalPage";
+import { useJournalPeriod } from "../../useJournalPeriod";
 import { Pager, Query, ResetFilters, Wait } from "../../Desk";
 import {
   toISO,
@@ -21,7 +22,6 @@ import {
   isSameDay,
 } from "../../../utils/dates";
 import { WEEKDAYS_RU } from "../../../utils/constants";
-import { fetchEmployeeInspections, type EmployeeJournalCounts } from "@/services/employee.service";
 
 interface EmployeeChecksTabProps {
   role: "medic" | "mechanic";
@@ -33,12 +33,16 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [opened, setOpened] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [revision, reload] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>("Все");
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
+  const {
+    todayDateObj, currentPage, setCurrentPage, startDateFilter, endDateFilter,
+    startPickerOpen, setStartPickerOpen, endPickerOpen, setEndPickerOpen, activeQuickPeriod, selectPeriod,
+    handleSelectToday, handleSelectCurrentWeek, handleSelectCurrentMonth,
+  } = useJournalPeriod();
+  const { inspections, statusCounts, totalRecords, loading, failed, reload } = useJournalPage(
+    role, { currentPage, statusFilter, startDateFilter, endDateFilter, search }, setCurrentPage,
+  );
 
   useEffect(() => {
     if (query === search) return;
@@ -47,23 +51,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
       setCurrentPage(1);
     }, 240);
     return () => clearTimeout(timer);
-  }, [query, search]);
-
-  const [statusCounts, setStatusCounts] = useState<EmployeeJournalCounts>({
-    Все: 0,
-    Допущен: 0,
-    "Не допущен": 0,
-    Ожидание: 0,
-    Явиться: 0,
-    Аннулирован: 0,
-  });
-
-  const [startDateFilter, setStartDateFilter] = useState<string>("");
-  const [endDateFilter, setEndDateFilter] = useState<string>("");
-  const [activeQuickPeriod, setActiveQuickPeriod] = useState<"today" | "week" | "month" | null>(null);
-
-  const [startPickerOpen, setStartPickerOpen] = useState(false);
-  const [endPickerOpen, setEndPickerOpen] = useState(false);
+  }, [query, search, setCurrentPage]);
 
   const [startCursor, setStartCursor] = useState(() =>
     startDateFilter ? fromISO(startDateFilter) : journalToday(),
@@ -84,7 +72,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [setStartPickerOpen, setEndPickerOpen]);
 
   const startWeeks = useMemo(
     () => getMonthMatrix(startCursor.getFullYear(), startCursor.getMonth()),
@@ -94,111 +82,16 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
 
   const selectedStartDate = startDateFilter ? fromISO(startDateFilter) : null;
   const selectedEndDate = endDateFilter ? fromISO(endDateFilter) : null;
-  const todayDateObj = journalToday();
 
   function resetFilters() {
     setQuery("");
     setSearch("");
     setStatusFilter("Все");
-    setStartDateFilter("");
-    setEndDateFilter("");
-    setActiveQuickPeriod(null);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
+    selectPeriod({ start: "", end: "" });
     setOpened(null);
-    setCurrentPage(1);
   }
 
-  const handleSelectToday = () => {
-    const todayStr = toISO(journalToday());
-
-    setStartDateFilter(todayStr);
-    setEndDateFilter(todayStr);
-    setActiveQuickPeriod("today");
-    setCurrentPage(1);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
-  };
-
-  const handleSelectCurrentWeek = () => {
-    const now = journalToday();
-    const dayOfWeek = now.getDay();
-    const distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-
-    const monday = new Date(now);
-    monday.setDate(now.getDate() + distanceToMonday);
-
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-
-    setStartDateFilter(toISO(monday));
-    setEndDateFilter(toISO(sunday));
-    setActiveQuickPeriod("week");
-    setCurrentPage(1);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
-  };
-
-  const handleSelectCurrentMonth = () => {
-    const now = journalToday();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-
-    setStartDateFilter(toISO(firstDay));
-    setEndDateFilter(toISO(lastDay));
-    setActiveQuickPeriod("month");
-    setCurrentPage(1);
-    setStartPickerOpen(false);
-    setEndPickerOpen(false);
-  };
-
-  const [inspections, setInspections] = useState<Inspection[]>([]);
-  const [loading, setLoading] = useState(true);
   const [resultModal, setResultModal] = useState<{ inspection: Inspection } | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    setFailed(false);
-    fetchEmployeeInspections({ currentPage, statusFilter, startDateFilter, endDateFilter, search })
-      .then(({ inspections: data, totalCount, counts }) => {
-        if (!current) return;
-        setInspections(data);
-        setTotalRecords(totalCount);
-        setStatusCounts(counts);
-        if (currentPage > Math.max(1, Math.ceil(totalCount / PAGE_SIZE))) setCurrentPage(1);
-      })
-      .catch(() => {
-        if (current) setFailed(true);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [currentPage, statusFilter, startDateFilter, endDateFilter, search, revision]);
-
-  useEffect(() => {
-    let timer: number | undefined;
-    const channel = supabase
-      .channel(`public:inspections:employee:${role}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "inspections" }, () => {
-        if (timer !== undefined) return;
-        timer = window.setTimeout(() => {
-          timer = undefined;
-          reload((n) => n + 1);
-        }, 200);
-      })
-      .subscribe();
-    return () => {
-      window.clearTimeout(timer);
-      supabase.removeChannel(channel);
-    };
-  }, [role]);
 
   useEffect(() => {
     setOpened(null);
@@ -207,31 +100,23 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
   const handleResultSaved = (message: string) => {
     setResultModal(null);
     setNotice(message);
-    reload((n) => n + 1);
+    reload();
   };
 
   const handleResultConflict = (message: string) => {
     setResultModal(null);
     setNotice(message);
-    reload((n) => n + 1);
+    reload();
   };
 
   const active = failed ? undefined : inspections.find((i) => i.docId === opened);
-  const labels: [keyof EmployeeJournalCounts, string][] = [
-    ["Все", "Всего"],
-    ["Допущен", "Допущены"],
-    ["Ожидание", "Ожидают"],
-    ["Явиться", "Явиться"],
-    ["Не допущен", "Не допущены"],
-    ["Аннулирован", "Аннулированы"],
-  ];
 
   return (
     <div className="journal" data-split={!!active}>
       {notice && <Notice message={notice} onClose={() => setNotice("")} />}
       <div className="min-w-0">
         <div className="metrics" aria-label="Фильтр по статусу">
-          {labels.map(([status, label]) => (
+          {journalLabels.map(([status, label]) => (
             <button
               key={status}
               aria-pressed={statusFilter === status}
@@ -250,14 +135,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
           <JournalTools
             start={startDateFilter}
             end={endDateFilter}
-            apply={({ start, end }) => {
-              setStartDateFilter(start);
-              setEndDateFilter(end);
-              setActiveQuickPeriod(null);
-              setCurrentPage(1);
-              setStartPickerOpen(false);
-              setEndPickerOpen(false);
-            }}
+            apply={selectPeriod}
             today={handleSelectToday}
             week={handleSelectCurrentWeek}
             month={handleSelectCurrentMonth}
@@ -345,10 +223,8 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
                                 type="button"
                                 key={`${wi}-${di}`}
                                 onClick={() => {
-                                  setStartDateFilter(toISO(day));
-                                  setCurrentPage(1);
-                                  setActiveQuickPeriod(null);
-                                  setStartPickerOpen(false);
+                                  const start = toISO(day);
+                                  selectPeriod({ start, end: endDateFilter < start ? "" : endDateFilter });
                                 }}
                                 className={`cursor-pointer aspect-square rounded-md text-xs transition-colors ${
                                   selected
@@ -433,10 +309,8 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
                                 type="button"
                                 key={`${wi}-${di}`}
                                 onClick={() => {
-                                  setEndDateFilter(toISO(day));
-                                  setCurrentPage(1);
-                                  setActiveQuickPeriod(null);
-                                  setEndPickerOpen(false);
+                                  const end = toISO(day);
+                                  selectPeriod({ start: startDateFilter > end ? "" : startDateFilter, end });
                                 }}
                                 className={`cursor-pointer aspect-square rounded-md text-xs transition-colors ${
                                   selected
@@ -496,12 +370,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
                 {(startDateFilter || endDateFilter) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setStartDateFilter("");
-                      setEndDateFilter("");
-                      setCurrentPage(1);
-                      setActiveQuickPeriod(null);
-                    }}
+                    onClick={() => selectPeriod({ start: "", end: "" })}
                     className="cursor-pointer rounded-lg px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center justify-center"
                     title="Сбросить даты" aria-label="Сбросить даты"
                   >
@@ -520,7 +389,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
           {failed ? (
             <div className="wait" role="alert">
               Не удалось загрузить журнал
-              <button className="pill" onClick={() => reload((n) => n + 1)}>
+              <button className="pill" onClick={reload}>
                 Повторить
               </button>
             </div>
@@ -561,6 +430,7 @@ export default function EmployeeChecksTab({ role, pointId }: EmployeeChecksTabPr
         <CheckCard
           key={active.docId}
           item={active}
+          suspended={Boolean(resultModal || notice)}
           close={() => setOpened(null)}
           onComplete={() => setResultModal({ inspection: active })}
           employeeRole={role}

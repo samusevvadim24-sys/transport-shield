@@ -7,7 +7,7 @@ const names = (v: any) => {
   return s && !/^\d+$/.test(s) ? s : "";
 };
 
-const examinerName = (stored: any, user: any, fallback: string) => {
+export const examinerName = (stored: unknown, user: { login?: string; surname?: string } | null | undefined, fallback: string) => {
   const storedName = names(stored);
   const login = names(user?.login);
   if (storedName && (!login || storedName.toLowerCase() !== login.toLowerCase())) {
