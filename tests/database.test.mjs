@@ -15,7 +15,12 @@ test("PostgreSQL: миграции и проверки на изолирован
     await db.exec(test);
   });
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-    create publication supabase_realtime; set plpgsql.check_asserts = on;`);
+    create role migration_owner nosuperuser bypassrls;
+    grant postgres to migration_owner;
+    alter schema public owner to migration_owner;
+    create publication supabase_realtime;
+    alter publication supabase_realtime owner to migration_owner;
+    set plpgsql.check_asserts = on;`);
   for (const file of list("migrations")) {
     let migration = sql(`migrations/${file}`);
     // PGlite has no pg_cron. All expiry tests invoke the actual function directly.
@@ -34,6 +39,7 @@ test("PostgreSQL: миграции и проверки на изолирован
             values (2,502,now() - interval '13 hours','Явиться','Явиться',true);
           insert into public.inspections(id,driver_id,overall_status,medical_status,completed_at)
             values (3,501,'Не допущен','Допущен',now());
+          set local role migration_owner;
           ${migration}
           do $$ begin
             assert (select mechanic_status='Не требуется' and inspection_point_id=602 from public.inspections where id=1);
@@ -45,11 +51,24 @@ test("PostgreSQL: миграции и проверки на изолирован
       });
     }
     try {
-      await db.exec(`begin;\n${migration}\ncommit;`);
+      await db.exec(`begin;\nset local role migration_owner;\n${migration}\ncommit;`);
     } catch (error) {
       throw new Error(`${file}: ${error.message} ${error.where ?? ""}`, { cause: error });
     }
   }
+  await t.test("Миграции выполняются без SUPERUSER и не закрепляют app.* в заголовках функций", async () => {
+    // Inherit database ownership without SUPERUSER (PGlite cannot GRANT on template1).
+    await assert.rejects(db.exec(`begin; set local role migration_owner;
+      create function public.disallowed_audit_header() returns void language plpgsql
+      set app.audit_actor_id = '' as $$ begin null; end $$; commit;`), { code: "42501" });
+    await db.exec("rollback;");
+    const { rows } = await db.query(`select
+      (select rolsuper from pg_roles where rolname='migration_owner') as superuser,
+      count(*) filter (where pg_get_userbyid(p.proowner) <> 'migration_owner')::integer as wrong_owner,
+      count(*) filter (where exists(select from unnest(p.proconfig) setting where setting like 'app.%'))::integer as custom_headers
+      from pg_proc p where p.pronamespace in ('public'::regnamespace, 'inspection_history'::regnamespace)`);
+    assert.deepEqual(rows[0], { superuser: false, wrong_owner: 0, custom_headers: 0 });
+  });
   for (const file of list("tests")) {
     if (file === "point-billing.sql") continue;
     await t.test(file, async () => {

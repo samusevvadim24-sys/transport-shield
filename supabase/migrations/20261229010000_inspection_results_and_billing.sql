@@ -49,11 +49,31 @@ create trigger guard_inspection_expiry before update of overall_status, medical_
 create index inspections_active_request_idx on public.inspections(requested_at) where completed_at is null;
 create index inspections_driver_history_idx on public.inspections (driver_id, requested_at desc, id desc);
 
+-- Hosted Supabase migrations run without superuser privileges. Custom settings
+-- cannot be attached to function headers there; save and restore them at runtime.
+create function inspection_history.set_audit_context(p_values text[]) returns text[]
+language plpgsql security invoker set search_path = '' as $$
+declare
+  previous text[] := array[current_setting('app.audit_actor_id', true), current_setting('app.audit_actor_name', true),
+                          current_setting('app.audit_reason', true), current_setting('app.audit_action', true)];
+begin
+  perform set_config('app.audit_actor_id', coalesce(p_values[1], ''), true);
+  perform set_config('app.audit_actor_name', coalesce(p_values[2], ''), true);
+  perform set_config('app.audit_reason', coalesce(p_values[3], ''), true);
+  perform set_config('app.audit_action', coalesce(p_values[4], ''), true);
+  return previous;
+end;
+$$;
+revoke all on function inspection_history.set_audit_context(text[]) from public, anon, authenticated;
+grant execute on function inspection_history.set_audit_context(text[]) to service_role;
+
 -- NULL is used only by the scheduled sweep. A driver submitting a new request
 -- or an administrator repeating one only needs to release that driver's slot.
 create function public.expire_driver_inspections(p_driver_id bigint) returns void
-language sql security invoker set search_path = ''
-set app.audit_actor_id = '' set app.audit_actor_name = '' set app.audit_reason = 'Истёк срок заявки' set app.audit_action = 'status_changed' as $$
+language plpgsql security invoker set search_path = '' as $$
+declare
+  previous_audit text[] := inspection_history.set_audit_context(array['', '', 'Истёк срок заявки', 'status_changed']);
+begin
   update public.inspections set
     overall_status = 'Просрочен', completed_at = requested_at + interval '12 hours',
     summon = false, summon_acknowledged = false,
@@ -63,6 +83,8 @@ set app.audit_actor_id = '' set app.audit_actor_name = '' set app.audit_reason =
       when mechanic_status in ('Ожидание', 'Явиться') then 'Просрочен' else mechanic_status end
   where (p_driver_id is null or driver_id = p_driver_id) and completed_at is null
     and overall_status in ('Ожидание', 'Явиться') and requested_at <= statement_timestamp() - interval '12 hours';
+  perform inspection_history.set_audit_context(previous_audit);
+end;
 $$;
 revoke all on function public.expire_driver_inspections(bigint) from public, anon, authenticated;
 grant execute on function public.expire_driver_inspections(bigint) to service_role;
@@ -133,9 +155,9 @@ execute function inspection_history.keep_started_point();
 -- transaction. Nothing supplied by the browser determines the required stages.
 create function public.driver_inspection_action(
   p_actor_id bigint, p_driver_id bigint, p_action text, p_inspection_id bigint default null
-) returns jsonb language plpgsql security invoker set search_path = ''
-set app.audit_actor_id = '' set app.audit_actor_name = '' set app.audit_reason = '' set app.audit_action = '' as $$
+) returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
+  previous_audit text[] := inspection_history.set_audit_context(array['', '', '', '']);
   actor_login text;
   driver public.drivers%rowtype;
   item public.inspections%rowtype;
@@ -154,6 +176,7 @@ begin
     update public.inspections set summon_acknowledged = true
     where id = p_inspection_id and driver_id = driver.id and overall_status = 'Явиться' and summon and completed_at is null;
     if not found then raise exception 'Вызов уже закрыт или не найден' using errcode = 'PT404'; end if;
+    perform inspection_history.set_audit_context(previous_audit);
     return jsonb_build_object('ok', true);
   elsif p_action is distinct from 'create' then
     raise exception 'Неизвестное действие' using errcode = 'PT422';
@@ -162,6 +185,7 @@ begin
   perform public.expire_driver_inspections(driver.id);
   select * into item from public.inspections where driver_id = driver.id and completed_at is null;
   if found then
+    perform inspection_history.set_audit_context(previous_audit);
     return jsonb_build_object('ok', false, 'error', 'У водителя уже есть активный осмотр',
                               'inspectionId', item.id, 'overall_status', item.overall_status);
   end if;
@@ -173,6 +197,7 @@ begin
   end if;
   select * into item from public.inspections where driver_id = driver.id order by requested_at desc, id desc limit 1;
   if item.overall_status in ('Допущен','Не допущен') and item.completed_at > statement_timestamp() - interval '12 hours' then
+    perform inspection_history.set_audit_context(previous_audit);
     return jsonb_build_object('ok', false, 'error', 'С последнего осмотра ещё не прошло 12 часов',
                               'inspectionId', item.id, 'overall_status', item.overall_status);
   end if;
@@ -183,6 +208,7 @@ begin
   exception when unique_violation then
     raise exception 'У водителя уже есть активный осмотр' using errcode = 'PT409';
   end;
+  perform inspection_history.set_audit_context(previous_audit);
   return jsonb_build_object('ok', true, 'inspection', jsonb_build_object(
     'id', item.id, 'requested_at', item.requested_at, 'created_at', item.created_at,
     'inspection_scope', item.inspection_scope, 'overall_status', item.overall_status,
@@ -193,9 +219,9 @@ revoke all on function public.driver_inspection_action(bigint,bigint,text,bigint
 grant execute on function public.driver_inspection_action(bigint,bigint,text,bigint) to service_role;
 
 create or replace function public.repeat_inspection(p_inspection_id bigint, p_actor_id bigint) returns jsonb
-language plpgsql security definer set search_path = ''
-set app.audit_actor_id = '' set app.audit_actor_name = '' set app.audit_reason = '' set app.audit_action = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
+  previous_audit text[] := inspection_history.set_audit_context(array['', '', '', '']);
   actor public.users%rowtype;
   source public.inspections%rowtype;
   active_id bigint;
@@ -226,6 +252,7 @@ begin
   insert into public.inspection_events(inspection_id, action, reason, actor_id, actor_name, details)
   values (source.id, 'repeat_created', 'Повторный осмотр', actor.id, actor.login,
           jsonb_build_object('new_inspection_id', result.id));
+  perform inspection_history.set_audit_context(previous_audit);
   return jsonb_build_object('id', result.id, 'version', result.version, 'overall_status', result.overall_status,
                             'repeat_of_inspection_id', source.id);
 end;
@@ -364,9 +391,9 @@ $$;
 create function inspection_history.record_result(
   p_inspection_id bigint, p_expected_version integer, p_actor_id bigint,
   p_operation text, p_medical jsonb, p_mechanic jsonb, p_reason text
-) returns jsonb language plpgsql security invoker set search_path = ''
-set app.audit_actor_id = '' set app.audit_actor_name = '' set app.audit_reason = '' set app.audit_action = '' as $$
+) returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
+  previous_audit text[] := inspection_history.set_audit_context(array['', '', '', '']);
   actor public.users%rowtype;
   item public.inspections%rowtype;
   result public.inspections%rowtype;
@@ -508,6 +535,7 @@ begin
     mechanic_examiner_name = result.mechanic_examiner_name, completed_at = result.completed_at,
     summon = result.summon, summon_acknowledged = result.summon_acknowledged
   where id = item.id returning * into result;
+  perform inspection_history.set_audit_context(previous_audit);
   return jsonb_build_object('id', result.id, 'version', result.version, 'overall_status', result.overall_status,
     'medical_status', result.medical_status, 'mechanic_status', result.mechanic_status, 'completed_at', result.completed_at);
 end;

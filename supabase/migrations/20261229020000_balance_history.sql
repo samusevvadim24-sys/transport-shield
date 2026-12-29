@@ -7,9 +7,9 @@ create index customer_operations_by_date on public.customer_balance_transactions
 -- payments made by two different customers before payer snapshots were used.
 create or replace function public.annul_inspection(
   p_inspection_id bigint, p_expected_version integer, p_actor_id bigint, p_reason text
-) returns jsonb language plpgsql security definer set search_path = ''
-set app.audit_actor_id = '' set app.audit_actor_name = '' set app.audit_reason = '' set app.audit_action = '' as $$
+) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
+  previous_audit text[] := inspection_history.set_audit_context(array['', '', '', '']);
   actor public.users%rowtype;
   item public.inspections%rowtype;
   debit public.customer_balance_transactions%rowtype;
@@ -88,6 +88,7 @@ begin
       values (item.id, 'refund_created', reason, actor.id, actor.login,
               jsonb_build_object('refund_count', refund_count, 'refund_total', refund_total));
   end if;
+  perform inspection_history.set_audit_context(previous_audit);
   return jsonb_build_object('id', item.id, 'version', item.version, 'overall_status', item.overall_status,
     'annulled_at', item.annulled_at, 'refund_count', refund_count, 'refund_total', refund_total);
 exception when numeric_value_out_of_range then

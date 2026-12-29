@@ -113,7 +113,7 @@ order by r.start_time desc limit 5;
 
 ## Тесты и отчёты
 
-В корне проекта выполните `npm ci`, затем `node --test tests/database.test.mjs` (либо `npm test` для всех проверок). Создаётся отдельная PostgreSQL в памяти. PGlite не поддерживает `pg_cron`; тесты явно вызывают `expire_waiting_inspections()`. В Supabase дополнительно проверьте выполнение по расписанию.
+В корне проекта выполните `npm ci`, затем `node --test tests/database.test.mjs` (либо `npm test` для всех проверок). Создаётся отдельная PostgreSQL в памяти, миграции выполняются от владельца без `SUPERUSER`, как в размещённом Supabase. Пользовательские параметры аудита сохраняются и восстанавливаются внутри функций через `set_config`, а не через требующие дополнительных прав атрибуты `SET app.*` в заголовках. PGlite не поддерживает `pg_cron`; тесты явно вызывают `expire_waiting_inspections()`. В Supabase дополнительно проверьте выполнение по расписанию.
 
 Запускайте SQL-сценарии только в одноразовой тестовой базе с `plpgsql.check_asserts = on`. Откат не восстанавливает значения последовательностей. Сценарии `tests/inspection-lifecycle.sql` и `tests/atomic-entities.sql` при успехе намеренно вызывают исключение:
 
